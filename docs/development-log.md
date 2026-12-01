@@ -83,3 +83,7 @@ This log distinguishes proposed work, executed validation and human review. No t
 ## 2026-12-01 — grouped exceptions and navigation polish
 
 - Student requested one heading per affected quotation, no empty groups. Added source-scoped collapsible groups, counts, cross-vendor group, type summary/filter controls, type colors, vendor counters, status colors, candidate filters, visible-group expand/collapse, sticky request links and back-to-top. Sort displayed vendors alphabetically (active source first within vendor), without changing raw comparison order, fingerprints or stored reports. Source links reveal collapsed/filtered panels; candidate accordion remains exclusive. Filters reset after reload. Added two web tests and updated attribution test (58 expected); CI and manual browser checks pending. No schema or dependency changes.
+
+## 2026-12-01 — simplified candidate filter
+
+- Student reported 58/58 local tests passed (27.054 seconds). Removed redundant separate Approved and Corrected filter options; the existing combined Approved / corrected filter matches both statuses. The distinct review actions, badges, source evidence and audit records remain unchanged. Extended the existing workbench regression test; total remains 58, updated execution pending.

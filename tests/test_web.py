@@ -365,6 +365,11 @@ class WebTests(unittest.TestCase):
         panel=html.split('id="'+marine['id']+'"',1)[1].split('</article>',1)[0]
         self.assertIn('1 exception',panel)
         self.assertIn('data-review-status="reject"',panel)
+        options=panel.split('<select data-candidate-filter>',1)[1].split('</select>',1)[0]
+        self.assertEqual(options.count('<option '),5)
+        self.assertIn('<option value="approved">Approved / corrected</option>',options)
+        self.assertNotIn('<option value="approve">',options)
+        self.assertNotIn('<option value="correct">',options)
         self.assertIn('workflow-status-review-needed',self.client.get('/').text)
 
     def test_vendor_display_order_does_not_change_saved_comparison(self):

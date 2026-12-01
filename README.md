@@ -3,7 +3,7 @@
 **AI-Assisted Yacht Service Request and Vendor Quote Coordinator**  
 CEN 4010 — Principles of Software Engineering | Fall 2026
 
-> Development status: 55 tests passed locally on Windows (26.143 seconds); 54-test CI passed on Windows and Linux. Final grouped exception and navigation refinements added; updated 58-test suite and live API validation pending.
+> Development status: 58 tests passed locally on Windows (27.054 seconds) on the preceding grouped-exceptions build. Candidate status filter simplified; updated 58-test suite and live API validation pending.
 
 ## Problem and purpose
 
