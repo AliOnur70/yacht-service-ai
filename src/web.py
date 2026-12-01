@@ -75,6 +75,26 @@ def create_app(path=None):
         finally:
             db.close()
 
+    def request_presentation(sources,comparison):
+        # UI ordering only: never change the domain payload or its fingerprints.
+        sources=sorted(sources,key=lambda s:(s['vendor'].casefold(),not s['active'],s['received_at'],s['id']))
+        rank={s['id']:i for i,s in enumerate(sources)}
+        display=dict(comparison,offers=sorted(comparison['offers'],key=lambda o:rank.get(o['source_id'],len(rank))))
+        by_source={}
+        counts={}
+        for flag in comparison['flags']:
+            by_source.setdefault(flag['source_id'],[]).append(flag)
+            counts[flag['type']]=counts.get(flag['type'],0)+1
+        groups=[]
+        for s in sources:
+            flags=by_source.pop(s['id'],[])
+            s['exception_count']=len(flags)
+            if flags:
+                groups.append({'id':s['id'],'label':s['vendor']+' — '+s['label'],'flags':flags})
+        for sid,flags in by_source.items():
+            groups.append({'id':sid or 'cross-vendor','label':'Cross-vendor comparison' if sid is None else 'Source '+sid,'flags':flags})
+        return sources,display,groups,counts
+
     async def screen(request):
         db=Pipeline(path)
         try:
@@ -97,7 +117,8 @@ def create_app(path=None):
                 s['candidates']=db.candidates(token(request),s['id'])
                 s['runs']=db.runs(token(request),s['id'])
             briefs=[dict(r) for r in db.db.execute('SELECT id,current,created_at FROM briefs WHERE request_id=? ORDER BY rowid DESC',(rid,))]
-            return page(request,'request',user=user,req=req,sources=sources,comparison=db.comparison(token(request),rid),briefs=briefs,approval=db.approval_record(token(request),rid))
+            sources,comparison,exception_groups,exception_counts=request_presentation(sources,db.comparison(token(request),rid))
+            return page(request,'request',user=user,req=req,sources=sources,comparison=comparison,exception_groups=exception_groups,exception_counts=exception_counts,briefs=briefs,approval=db.approval_record(token(request),rid))
         except PolicyError:
             return go('/login') if not token(request) else page(request,'error',403,error='Access denied. Sign in with an authorized account.')
         except ValueError as exc:

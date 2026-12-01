@@ -53,3 +53,7 @@ Student screenshots of the generator scenario showed 9/9 reviewed for each vendo
 ### Exception attribution
 
 Student confirmed the segmented review bar and 55-test local run (26.143 seconds). The generator exceptions screenshot showed warnings without vendor labels. Updated the workbench to display vendor and source names above source-specific flags and distinguish cross-vendor comparisons. Retest the generator conflict, missing fields, cross-vendor differences and acknowledgment history; updated suite pending.
+
+### Grouped exception workbench
+
+Retest generator review: five Dockside flags grouped, cross-vendor differences separate, no empty groups. Filter Conflict/Missing/Difference, expand/collapse visible groups, verify status colors and candidate filters, check vendor counts and alphabetical order, click source links with source panels collapsed or filtered, and confirm sticky tabs/back-to-top. Acknowledgment notes and original fingerprints must remain intact. Browser interaction tests are pending; server regression checks cover markup, grouping and presentation-only ordering.

@@ -3,7 +3,7 @@
 **AI-Assisted Yacht Service Request and Vendor Quote Coordinator**  
 CEN 4010 — Principles of Software Engineering | Fall 2026
 
-> Development status: 55 tests passed on the student's Windows laptop (26.143 seconds) on the preceding build; 54-test CI passed on both Windows and Linux. Exception attribution labels added; updated 56-test suite and live API validation pending.
+> Development status: 55 tests passed locally on Windows (26.143 seconds); 54-test CI passed on Windows and Linux. Final grouped exception and navigation refinements added; updated 58-test suite and live API validation pending.
 
 ## Problem and purpose
 
@@ -119,3 +119,5 @@ The workspace includes searchable/filterable requests, sources and audit events,
 The sidebar links Workspace, AI diagnostics, Audit history (authorized roles only), User guide and System health. Choose AC maintenance, generator repair or electrical maintenance in the synthetic scenario selector. Loading a scenario does not call an AI provider. System health reports SQLite quick_check, versions, supported formats, environment key presence without revealing its value, and the last recorded live extraction outcome. It does not make a connectivity probe. Verify live connectivity through a consented synthetic extraction. In a request's Briefs and workflow status section, coordinators and approvers can explicitly authorize a request-scoped evidence ZIP containing original text/PDF artifacts, review and extraction records, exception/approval records, saved comparisons, PDF reports and relevant audit events. No auth tables or environment configuration are exported; source text and human notes may contain sensitive information, so inspect before sharing. This is not a backup. See the built-in user guide for steps.
 
 Previous verified CI: https://github.com/AliOnur70/yacht-service-ai/actions/runs/46729091196 (Windows/Linux success, 50 tests and offline evaluation). Four additional tests cover final operations; execution pending.
+
+The workbench groups source-specific exceptions by quotation (omitting sources with no flags), separates cross-vendor differences, and offers type filters and group controls. Vendor panels include counts and candidate-status filters; status colors have text labels. Alphabetical vendor ordering is a display-only sort, not a ranking, and does not alter comparison snapshots or acknowledgment fingerprints. Sticky request tabs provide a back-to-top link. Filters and panel controls are browser-local and reset on reload; review decisions remain persisted.

@@ -79,3 +79,7 @@ This log distinguishes proposed work, executed validation and human review. No t
 
 - Student confirmed 55/55 tests passed on Windows (26.143 seconds) and the segmented bar displayed five approved and four unresolved fields correctly. Student identified that exception cards lacked visible vendor/source attribution.
 - Added vendor and quotation labels to source-specific exception cards and acknowledgment history, and a cross-vendor heading with participating reviewed vendor names for comparison differences. Presentation-only change: existing flag IDs, fingerprints, acknowledgments and saved comparison snapshots remain unchanged. Added one web regression test (56 expected); execution and browser verification pending.
+
+## 2026-12-01 — grouped exceptions and navigation polish
+
+- Student requested one heading per affected quotation, no empty groups. Added source-scoped collapsible groups, counts, cross-vendor group, type summary/filter controls, type colors, vendor counters, status colors, candidate filters, visible-group expand/collapse, sticky request links and back-to-top. Sort displayed vendors alphabetically (active source first within vendor), without changing raw comparison order, fingerprints or stored reports. Source links reveal collapsed/filtered panels; candidate accordion remains exclusive. Filters reset after reload. Added two web tests and updated attribution test (58 expected); CI and manual browser checks pending. No schema or dependency changes.

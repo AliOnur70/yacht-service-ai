@@ -320,9 +320,69 @@ class WebTests(unittest.TestCase):
         db.close()
         html=self.client.get('/request/'+rid).text
         section=html.split('<h3>Exceptions & differences</h3>',1)[1].split('</section>',1)[0]
-        self.assertIn('Dockside Power (fictional) — Conflicting email</div><b>Conflict · price</b>',section)
-        self.assertIn('Dockside Power (fictional) — Conflicting email</div><b>Missing · availability</b>',section)
-        self.assertIn('Cross-vendor comparison</div><b>Difference · scope</b>',section)
+        group=section.split('data-exception-group="'+conflict['source_id']+'"',1)[1].split('<details class="exception-group"',1)[0]
+        self.assertEqual(group.count('Dockside Power (fictional) — Conflicting email'),1)
+        self.assertIn('<b>Conflict · price</b>',group)
+        self.assertIn('<b>Missing · availability</b>',group)
+        self.assertIn('5 exceptions',group)
+        self.assertIn('Cross-vendor comparison</span>',section)
+        self.assertIn('<b>Difference · scope</b>',section)
+        self.assertEqual(section.count('class="exception-group"'),2)
+        self.assertNotIn('Harbor Generator (fictional) — Quote B',section)
+        self.assertNotIn('Marine Power (fictional) — Quote C',section)
         self.assertIn('Compared reviewed values: Dockside Power (fictional); Harbor Generator (fictional); Marine Power (fictional)',section)
         self.assertIn('Await vendor clarification',section)
         self.assertIn('Dockside Power (fictional) — Conflicting email</span><b>Conflict · price</b>',section)
+
+    def test_grouped_exceptions_controls_and_status_colors(self):
+        from src.pipeline import OfflineProvider
+        self.login()
+        response=self.post('demo',scenario='generator_repair')
+        rid=response.headers['location'].split('/')[-1]
+        t=self.client.cookies['ys_session']
+        db=Pipeline(self.path)
+        sources=db.sources(t,rid)
+        for s in sources:
+            db.extract(t,s['id'],OfflineProvider())
+            db.bulk_review(t,rid,s['id'],'approve')
+        marine=sources[2]
+        price=next(c for c in db.candidates(t,marine['id']) if c['field']=='price')
+        db.review(t,price['id'],'reject')
+        db.close()
+        html=self.client.get('/request/'+rid).text
+        section=html.split('<div id="exception-list">',1)[1].split('<p class="sub">Acknowledgment',1)[0]
+        self.assertEqual(section.count('class="exception-group"'),3)
+        self.assertEqual(section.count('Marine Power (fictional) — Quote C'),1)
+        self.assertNotIn('Harbor Generator (fictional) — Quote B',section)
+        self.assertIn('data-flag-filter="conflict"',section)
+        self.assertIn('data-flag-type="conflict"',section)
+        self.assertIn('data-panel-target=".exception-group"',section)
+        self.assertIn('data-group-count>1 exception',section)
+        for marker in ('field-status-approve','field-status-open','field-status-reject',
+                       'workflow-status-review-needed','data-candidate-filter',
+                       'data-panel-target=".vendor-panel"','request-tabs','href="#request-top"'):
+            self.assertIn(marker,html)
+        panel=html.split('id="'+marine['id']+'"',1)[1].split('</article>',1)[0]
+        self.assertIn('1 exception',panel)
+        self.assertIn('data-review-status="reject"',panel)
+        self.assertIn('workflow-status-review-needed',self.client.get('/').text)
+
+    def test_vendor_display_order_does_not_change_saved_comparison(self):
+        self.login()
+        rid=self.demo()
+        t=self.client.cookies['ys_session']
+        db=Pipeline(self.path)
+        original=db.comparison(t,rid)
+        source_ids={s['vendor']:s['id'] for s in db.sources(t,rid)}
+        db.close()
+        html=self.client.get('/request/'+rid).text
+        table=html.split('<h2>Reviewed comparison</h2>',1)[1].split('</table>',1)[0]
+        source_section=html.split('<h2>Source registry & review workbench</h2>',1)[1]
+        names=sorted(source_ids,key=str.casefold)
+        self.assertEqual([table.index('<th>'+name+'</th>') for name in names],
+                         sorted(table.index('<th>'+name+'</th>') for name in names))
+        self.assertEqual([source_section.index('id="'+source_ids[name]+'"') for name in names],
+                         sorted(source_section.index('id="'+source_ids[name]+'"') for name in names))
+        db=Pipeline(self.path)
+        self.assertEqual(db.comparison(t,rid),original)
+        db.close()

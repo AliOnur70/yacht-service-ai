@@ -87,9 +87,9 @@
         category?.addEventListener('change',apply);
         apply();
     }
-    function reveal() {
+    function reveal(sourceLinks=false) {
         const id=location.hash.slice(1);
-        if (!id.startsWith('line-')) return;
+        if (!id.startsWith('line-') && !(sourceLinks && id.startsWith('SRC-'))) return;
         const line=document.getElementById(id);
         if (!line) return;
         const source=line.closest('.source');
@@ -101,8 +101,73 @@
             source.hidden=false;
         }
         for(let parent=line.parentElement;parent;parent=parent.parentElement) if(parent instanceof HTMLDetailsElement) parent.open=true;
+        if (line===source) {
+            const panel=source.querySelector('.vendor-panel');
+            if(panel) panel.open=true;
+        }
         requestAnimationFrame(()=>line.scrollIntoView({block:'center'}));
     }
-    window.addEventListener('hashchange',reveal);
+    window.addEventListener('hashchange',()=>reveal(true));
+    document.addEventListener('click',event=>{
+        const link=event.target.closest('a[href^="#SRC-"],a[href^="#line-"]');
+        if(link && link.hash===location.hash) reveal(true);
+    });
     reveal();
+})();
+
+/* Local presentation controls. No data changes, network calls or review decisions. */
+(() => {
+    const list=document.getElementById('exception-list');
+    if(list) {
+        const groups=Array.from(list.querySelectorAll('[data-exception-group]'));
+        const buttons=Array.from(list.querySelectorAll('[data-flag-filter]'));
+        const result=list.querySelector('[data-exception-result]');
+        for(const button of buttons) button.addEventListener('click',()=>{
+            const type=button.dataset.flagFilter;
+            for(const other of buttons) other.setAttribute('aria-pressed',String(other===button));
+            let total=0;
+            for(const group of groups) {
+                const flags=Array.from(group.querySelectorAll('[data-flag-type]'));
+                let shown=0;
+                for(const flag of flags) {
+                    flag.hidden=Boolean(type && flag.dataset.flagType!==type);
+                    if(!flag.hidden) shown++;
+                }
+                total+=shown;
+                group.hidden=shown===0;
+                const counter=group.querySelector('[data-group-count]');
+                const noun=group.dataset.exceptionGroup==='cross-vendor'?'difference':'exception';
+                counter.textContent=(type ? shown+' of '+flags.length : String(flags.length))+' '+noun+(flags.length===1?'':'s');
+                if(type && shown) group.open=true;
+            }
+            if(result) result.textContent=total+' '+(total===1?'flag':'flags')+' shown';
+        });
+    }
+    const targets={'.exception-group':'.exception-group','.vendor-panel':'.vendor-panel'};
+    for(const button of document.querySelectorAll('[data-panel-action]')) button.addEventListener('click',()=>{
+        const selector=targets[button.dataset.panelTarget];
+        if(!selector) return;
+        for(const panel of document.querySelectorAll(selector)) {
+            if(panel.hidden || panel.closest('[hidden]')) continue;
+            panel.open=button.dataset.panelAction==='expand';
+        }
+    });
+    for(const control of document.querySelectorAll('[data-candidate-filter]')) {
+        const panel=control.closest('.vendor-panel');
+        const fields=Array.from(panel.querySelectorAll('[data-review-status]'));
+        const result=panel.querySelector('[data-candidate-result]');
+        control.addEventListener('change',()=>{
+            const value=control.value;
+            let count=0;
+            for(const field of fields) {
+                const status=field.dataset.reviewStatus;
+                const match=!value || status===value || (value==='approved' && ['approve','correct'].includes(status));
+                field.hidden=!match;
+                if(!match) field.open=false;
+                if(match) count++;
+            }
+            result.textContent=count+' of '+fields.length+' fields shown';
+        });
+    }
+    for(const el of document.querySelectorAll('[data-enhance]')) el.hidden=false;
 })();
