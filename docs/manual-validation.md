@@ -37,3 +37,7 @@ The student confirmed the accordion worked and then registered a source with lab
 ### Bulk-review feedback
 
 Student requested one-click review actions per vendor with individual overrides. Added three source-level controls with explicit confirmation and retained scroll context. Approve all applies only to supported values and preserves existing valid corrections. This reduces clicks, not the responsibility to inspect original evidence. Pending browser retest and regression execution.
+
+### Final enhancement test plan
+
+After updating, rerun the complete suite. In a fresh synthetic request verify progress, bulk review, collapse/filter controls, source-line highlighting, notification and error messages, exception acknowledgment followed by a changed quote, PDF/JSON export, approver rationale, and the diagnostics display. Check both historical and current briefs. Real live API runs must be evaluated separately. The latest full suite has not yet been executed.

@@ -3,7 +3,7 @@
 **AI-Assisted Yacht Service Request and Vendor Quote Coordinator**  
 CEN 4010 — Principles of Software Engineering | Fall 2026
 
-> Development status: local web prototype implemented; student completed the offline browser workflow and passed 31 tests on Windows on an earlier build. Hybrid input, source quality and bulk human review refinements added; updated 42-test regression suite and live API validation remain pending.
+> Development status: local web prototype implemented; student completed the offline browser workflow and passed 31 tests on Windows on an earlier build. Final usability, reporting, human governance and diagnostics refinements added; updated 50-test regression suite and real API validation remain pending.
 
 ## Problem and purpose
 
@@ -109,3 +109,7 @@ A narrow noise heuristic catches punctuation-only and repeated-letter text; it c
 ### Bulk human review
 
 After checking a source's evidence, a coordinator may explicitly approve all supported candidates, leave all open, or reject all for that source. Approve all preserves valid existing corrections and leaves unknown/unsupported candidates unresolved. Individual field decisions remain available. Each changed field and the batch summary are audited. Bulk review is not vendor approval or an automated decision.
+
+### Final review workbench refinements
+
+The workspace includes searchable/filterable requests, sources and audit events, workflow steps, per-source review progress, collapsible vendor sections, source-line links, status notifications and an extraction loading indicator. Saved briefs export JSON and paginated PDF; historical snapshots are preserved. New approvals require a human rationale linked to the current brief. Exception acknowledgments bind to the exact comparison evidence snapshot, remain visible, and invalidate any current saved brief; underlying corrections/revisions/exclusions are necessary to remove the corresponding flag. Diagnostics show observed run counts, timings, failures and unsupported values by execution mode, not accuracy or full workflow latency. No external API calls are required for automated tests. Updated browser checks and 50-test regression execution remain pending.

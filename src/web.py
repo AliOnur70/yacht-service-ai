@@ -16,10 +16,12 @@ from starlette.datastructures import UploadFile
 
 from .pipeline import Pipeline, OfflineProvider, OpenAIProvider
 from .store import PolicyError
+from .report import comparison_pdf
 
 ROOT = Path(__file__).resolve().parent
 TEMPLATES = Environment(loader=FileSystemLoader(ROOT / 'templates'), autoescape=select_autoescape(['html']))
 COOKIE = 'ys_session'
+FLASH = 'ys_notice'
 CSRF = 'ys_csrf'
 
 
@@ -31,8 +33,9 @@ def create_app(path=None):
     def page(request, view, status=200, **context):
         csrf = request.cookies.get(CSRF) or secrets.token_urlsafe(32)
         response = HTMLResponse(TEMPLATES.get_template('workbench.html').render(
-            view=view, csrf=csrf, **context), status_code=status)
+            view=view, csrf=csrf, notice=request.cookies.get(FLASH,''), **context), status_code=status)
         response.set_cookie(CSRF, csrf, httponly=True, samesite='strict', max_age=28800)
+        response.delete_cookie(FLASH)
         response.headers['Cache-Control'] = 'no-store'
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['X-Frame-Options'] = 'DENY'
@@ -76,6 +79,8 @@ def create_app(path=None):
         try:
             user=identity(db,request)
             rid=request.path_params.get('rid')
+            if request.url.path=='/diagnostics':
+                return page(request,'diagnostics',user=user,diagnostics=db.diagnostics(token(request)))
             if request.url.path=='/audit':
                 return page(request,'audit',user=user,events=db.audit_history(token(request)))
             if not rid:
@@ -87,7 +92,7 @@ def create_app(path=None):
                 s['candidates']=db.candidates(token(request),s['id'])
                 s['runs']=db.runs(token(request),s['id'])
             briefs=[dict(r) for r in db.db.execute('SELECT id,current,created_at FROM briefs WHERE request_id=? ORDER BY rowid DESC',(rid,))]
-            return page(request,'request',user=user,req=req,sources=sources,comparison=db.comparison(token(request),rid),briefs=briefs)
+            return page(request,'request',user=user,req=req,sources=sources,comparison=db.comparison(token(request),rid),briefs=briefs,approval=db.approval_record(token(request),rid))
         except PolicyError:
             return go('/login') if not token(request) else page(request,'error',403,error='Access denied. Sign in with an authorized account.')
         except ValueError as exc:
@@ -109,6 +114,7 @@ def create_app(path=None):
             op=request.path_params['op']
             rid=str(form.get('rid',''))
             def val(key): return str(form.get(key,''))
+            notice='Changes saved.'
             if op=='logout':
                 db.logout(t)
                 response=go('/login'); response.delete_cookie(COOKIE); response.delete_cookie(CSRF)
@@ -145,7 +151,12 @@ def create_app(path=None):
                 db.exclude_source(t,rid,sid,val('reason'))
             elif op=='bulk_review':
                 sid=val('sid')
-                db.bulk_review(t,rid,sid,val('decision'))
+                counts=db.bulk_review(t,rid,sid,val('decision'))
+                notice=(f"{counts['approve']} approved; {counts['open']} unresolved; "
+                        f"{counts['reject']} rejected; {counts['preserved_corrections']} corrections preserved.")
+            elif op=='acknowledge':
+                db.acknowledge_exception(t,rid,val('fingerprint'),val('note'))
+                notice='Exception acknowledged. The underlying flag remains visible.'
             elif op in {'extract','review'}:
                 sid=val('sid')
                 if not any(s['id']==sid for s in db.sources(t,rid)):
@@ -154,15 +165,20 @@ def create_app(path=None):
                     if val('mode') not in {'live','offline'}: raise ValueError('Unknown extraction mode')
                     provider=OpenAIProvider() if val('mode')=='live' else OfflineProvider()
                     db.extract(t,sid,provider,allow_external=val('external')=='yes')
+                    run=db.runs(t,sid)[-1]
+                    notice='Extraction completed; review the candidates.' if run['status']!='insufficient' else 'Insufficient quotation information; inspect or exclude this source.'
                 else:
                     cid=val('cid')
                     if not any(c['id']==cid for c in db.candidates(t,sid)): raise ValueError('Field is not part of this source')
                     db.review(t,cid,val('decision'),val('value') or None,val('evidence') or None,int(val('line')) if val('line') else None)
-            elif op=='transition': db.transition(t,rid,val('state'))
+            elif op=='transition': db.transition(t,rid,val('state'),note=val('note'))
             elif op=='brief': db.compose_brief(t,rid)
             else: raise ValueError('Unsupported action')
             anchor = '#'+cid if op=='review' else '#'+sid if op in {'extract','source','exclude','bulk_review'} else '#briefs' if op in {'brief','transition'} else ''
-            return go('/request/'+rid+anchor)
+            if op=='acknowledge': anchor='#comparison'
+            response=go('/request/'+rid+anchor)
+            response.set_cookie(FLASH,notice,httponly=True,samesite='strict',max_age=60)
+            return response
         except PolicyError:
             return page(request,'error',403,error='Action denied. Check account permissions and form authorization.')
         except ValueError as exc:
@@ -178,14 +194,20 @@ def create_app(path=None):
             sid=request.path_params['id']
             if request.url.path.startswith('/pdf/'):
                 return Response(db.original_pdf(t,sid),media_type='application/pdf',headers={'Content-Disposition':'attachment; filename="source.pdf"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
-            row=db.db.execute('SELECT payload FROM briefs WHERE id=?',(sid,)).fetchone()
+            row=db.db.execute('SELECT * FROM briefs WHERE id=?',(sid,)).fetchone()
             if not row: raise ValueError('Unknown brief')
+            if request.url.path.startswith('/report/'):
+                req=db.request(t,row['request_id'])
+                approval=db.approval_record(t,row['request_id'])
+                if approval and approval['brief_id']!=sid: approval=None
+                raw=comparison_pdf(json.loads(row['payload']),req,dict(row),approval)
+                return Response(raw,media_type='application/pdf',headers={'Content-Disposition':'attachment; filename="comparison-'+sid+'.pdf"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
             return Response(row['payload'],media_type='application/json',headers={'Content-Disposition':'attachment; filename="comparison.json"','Cache-Control':'no-store'})
         except PolicyError: return page(request,'error',403,error='Access denied.')
         except ValueError as exc: return page(request,'error',404,error=str(exc))
         finally: db.close()
 
-    return Starlette(routes=[Route('/login',login,methods=['GET','POST']),Route('/',screen),Route('/request/{rid}',screen),Route('/audit',screen),Route('/action/{op}',action,methods=['POST']),Route('/pdf/{id}',download),Route('/brief/{id}',download),Mount('/static',StaticFiles(directory=ROOT/'static'))])
+    return Starlette(routes=[Route('/login',login,methods=['GET','POST']),Route('/',screen),Route('/request/{rid}',screen),Route('/audit',screen),Route('/diagnostics',screen),Route('/action/{op}',action,methods=['POST']),Route('/pdf/{id}',download),Route('/brief/{id}',download),Route('/report/{id}',download),Mount('/static',StaticFiles(directory=ROOT/'static'))])
 
 
 def main():

@@ -29,6 +29,12 @@
                 anchor: anchor.id, offset: anchor.getBoundingClientRect().top, states
             }));
         } catch (_) { /* Fragment redirect remains available. */ }
+        if (action === '/action/extract') {
+            const loading=form.querySelector('.loading');
+            if (loading) loading.hidden=false;
+            const button=form.querySelector('button');
+            if (button) { button.disabled=true; button.textContent='Processing…'; }
+        }
     });
     let saved;
     try {
@@ -64,4 +70,39 @@
     };
     mode.addEventListener('change',sync);
     sync();
+})();
+
+/* Search filters and source-line navigation, with ancestor details expanded. */
+(() => {
+    for (const group of document.querySelectorAll('[data-filter-group]')) {
+        const items=Array.from(document.querySelectorAll('[data-filter-item]')).filter(el=>el.dataset.filterItem===group.dataset.filterGroup);
+        const search=group.querySelector('[data-search]');
+        const category=group.querySelector('[data-category]');
+        const apply=()=> {
+            const q=(search?.value||'').toLowerCase().trim();
+            const c=category?.value||'';
+            for (const item of items) item.hidden=!(item.textContent.toLowerCase().includes(q)&&(!c||item.dataset.categoryValue===c));
+        };
+        search?.addEventListener('input',apply);
+        category?.addEventListener('change',apply);
+        apply();
+    }
+    function reveal() {
+        const id=location.hash.slice(1);
+        if (!id.startsWith('line-')) return;
+        const line=document.getElementById(id);
+        if (!line) return;
+        const source=line.closest('.source');
+        if(source?.hidden) {
+            const group=document.querySelector('[data-filter-group="sources"]');
+            if(group) {
+                for(const control of group.querySelectorAll('input,select')) {control.value='';control.dispatchEvent(new Event('input'));control.dispatchEvent(new Event('change'));}
+            }
+            source.hidden=false;
+        }
+        for(let parent=line.parentElement;parent;parent=parent.parentElement) if(parent instanceof HTMLDetailsElement) parent.open=true;
+        requestAnimationFrame(()=>line.scrollIntoView({block:'center'}));
+    }
+    window.addEventListener('hashchange',reveal);
+    reveal();
 })();

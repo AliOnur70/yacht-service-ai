@@ -53,3 +53,7 @@ Local-first academic prototype with synthetic data, no real-world integration. E
 ## Input-quality refinement
 
 The source registry now has three input paths: original text, original text-based PDF and an explicitly human-entered structured capture. The last path creates pending candidates from literal field lines in a human capture record, bypassing the model without bypassing review. Narrow noise screening avoids sending obvious garbage to a model. Insufficient extracted facts cause a warning and omission from comparison until correction or explicit audited exclusion; the readiness gate blocks insufficient active sources. An additive source_exclusions table records actor, time and reason; the inactive original and its candidates remain in the registry. This is a bounded heuristic, not a semantic validator or guarantee of factual correctness.
+
+## Final presentation and governance layer
+
+The workbench adds deterministic PDF rendering of saved comparison snapshots, browser-only filtering and review progress, and observed extraction metrics separated by execution mode. Approval notes reference the current brief. Exception acknowledgment records store a fingerprint of the compared facts and flags; changes conservatively invalidate acknowledgments, and previously acknowledged flags that disappear are reported as no longer detected, not as proven resolved. No AI output can invoke these human actions. Two additive SQLite tables hold acknowledgment and approval provenance. The reporting layer never selects a vendor or authorizes payment.

@@ -55,3 +55,10 @@ This log distinguishes proposed work, executed validation and human review. No t
 
 - Student requested source-level Approve all, Leave all open and Reject all controls to reduce repetitive clicks, while retaining individual overrides. Added explicit human confirmation, one-source scope, coordinator-only authorization and a single SQLite transaction. Approve all rechecks literal evidence, leaves unsupported/unknown values open, and preserves valid human corrections; it does not establish semantic correctness. Every changed field is audited and a bulk summary records counts. No automatic quote selection, final approval or spending.
 - Added four regression tests (42 expected total). Updated execution and browser verification pending; the earlier 31-test run is the last confirmed automated result. The latest hybrid-input changes also await verification.
+
+## 2026-12-01 — final workbench enhancements
+
+- Added progress indicators, request/source/audit filtering, workflow steps, exact-line highlighting, collapsible source sections, status notices and extraction loading feedback. Retained individual/bulk review and accordion behavior.
+- Added immutable comparison PDF export (rendered a three-page report from the student's earlier revised JSON using the renderer in a local environment; first page visually inspected, revised price verified in extracted text). The full HTTP route remains to be tested.
+- Added approval rationale linked to saved brief, snapshot-specific exception acknowledgments and history, observed diagnostics by execution mode, sanitized API error guidance and additional mocked security cases. Acknowledgment never clears an underlying flag. Additive schema tables preserve legacy data.
+- Eight additional tests written (50 total expected). Full updated suite and browser retest pending; latest confirmed suite was 31 tests on Windows. Real API evaluation remains outstanding; mock security tests cannot prove real model prompt-injection resistance.

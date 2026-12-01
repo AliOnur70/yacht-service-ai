@@ -67,7 +67,7 @@ class WebTests(unittest.TestCase):
         self.assertIn('source line',self.client.get('/request/'+rid).text)
         self.assertEqual(self.post('transition',rid=rid,state='Approved').status_code,403)
         self.post('logout'); self.login('owner')
-        self.assertEqual(self.post('transition',rid=rid,state='Approved').status_code,303)
+        self.assertEqual(self.post('transition',rid=rid,state='Approved',note='Reviewed remaining differences.').status_code,303)
         self.assertIn('Approved',self.client.get('/request/'+rid).text)
 
     def test_html_escaping_and_live_consent(self):
@@ -152,3 +152,48 @@ class WebTests(unittest.TestCase):
         db.close()
         self.assertEqual([r['status'] for r in rows],['approve']*9)
         self.assertIn('bulk_review',self.client.get('/audit').text)
+
+    def test_pdf_export_diagnostics_and_review_controls(self):
+        import fitz
+        self.login()
+        rid=self.demo()
+        db=Pipeline(self.path)
+        # Use the same coordinator session to prepare deterministic test evidence.
+        token=self.client.cookies['ys_session']
+        for source in db.sources(token,rid):
+            db.extract(token,source['id'],__import__('src.pipeline',fromlist=['OfflineProvider']).OfflineProvider())
+            db.bulk_review(token,rid,source['id'],'approve')
+        db.transition(token,rid,'Ready for Decision')
+        bid,_=db.compose_brief(token,rid)
+        db.close()
+        html=self.client.get('/request/'+rid).text
+        for marker in ('Review progress','Workflow progress','Download PDF','data-filter-group="sources"','source-line','9/9 reviewed'):
+            self.assertIn(marker,html)
+        pdf=self.client.get('/report/'+bid)
+        self.assertEqual(pdf.status_code,200)
+        self.assertEqual(pdf.headers['content-type'],'application/pdf')
+        with fitz.open(stream=pdf.content,filetype='pdf') as doc:
+            text=' '.join(p.get_text() for p in doc)
+            self.assertIn('1250',text)
+            self.assertIn('line 3',text)
+            self.assertIn('Unknown',text)
+        self.assertIn('AI performance',self.client.get('/diagnostics').text)
+        self.assertIn('data-filter-group="audit"',self.client.get('/audit').text)
+        self.assertIn('data-filter-group="requests"',self.client.get('/').text)
+        self.post('logout')
+        self.assertEqual(self.client.get('/report/'+bid).status_code,403)
+
+    def test_success_notification_and_exception_form(self):
+        self.login()
+        rid=self.demo()
+        html=self.client.get('/request/'+rid).text
+        self.assertIn('Changes saved.',html)
+        db=Pipeline(self.path)
+        token=self.client.cookies['ys_session']
+        flag=db.comparison(token,rid)['flags'][0]
+        db.close()
+        response=self.post('acknowledge',rid=rid,fingerprint=flag['fingerprint'],note='Await extraction')
+        self.assertEqual(response.status_code,303)
+        html=self.client.get('/request/'+rid).text
+        self.assertIn('Exception acknowledged.',html)
+        self.assertIn('Acknowledged by',html)
