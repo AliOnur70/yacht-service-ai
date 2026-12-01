@@ -3,7 +3,7 @@
 **AI-Assisted Yacht Service Request and Vendor Quote Coordinator**  
 CEN 4010 — Principles of Software Engineering | Fall 2026
 
-> Development status: design baseline established; implementation and validation are pending. No test results or live AI performance are claimed yet.
+> Development status: backend foundation implemented; 11 automated backend tests passed. Live AI extraction, PDF handling, comparison output and the web interface are pending.
 
 ## Problem and purpose
 
@@ -41,9 +41,17 @@ One fictional AC-maintenance request, three vendors, and a revised quote. The de
 
 Python, Flask, SQLite, HTML/CSS/JavaScript, PyMuPDF for text-based PDFs, an OpenAI API adapter, and pytest. A clearly identified offline test mode will allow reproducible workflow testing without external credentials; live model extraction will be evaluated separately.
 
-Installation, run commands, example outputs, and measured validation results will be added after the corresponding implementation has been executed. This is not yet a runnable release.
+### Run the current backend tests
 
-## Repository layout (planned)
+Python 3.10+; no third-party packages needed for this development slice. From the repository root:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The actual run passed 11 tests in 2.474 seconds. See [execution log](evidence/backend-tests.txt) and [backend validation and limitations](docs/backend-validation.md). This is not yet a runnable web application, and these results do not measure model accuracy or AI latency.
+
+## Repository layout (in progress)
 
 - `src/`: application and domain services
 - `tests/`: unit, integration, and scenario tests
