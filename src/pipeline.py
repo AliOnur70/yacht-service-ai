@@ -5,10 +5,10 @@ import re
 import time
 from uuid import uuid4
 
-from .store import FIELDS, Store, now
+from .store import FIELDS, Store, now, PRICE_LINE, conflicting_labeled_prices
 
 PROMPT_VERSION = 'quote-extraction-v2'
-RULE_VERSION = 'comparison-v4'
+RULE_VERSION = 'comparison-v5'
 MODEL = 'gpt-4.1-mini'
 REQUIRED = {'vendor', 'scope', 'price', 'currency', 'price_basis', 'availability'}
 SUBSTANTIVE = {'scope','price','availability','duration','exclusions','terms'}
@@ -66,7 +66,6 @@ FIELD_SCHEMA = {'type':'object','properties':{'value':{'type':['string','null']}
 SCHEMA = {'type':'object','properties':{f:FIELD_SCHEMA for f in sorted(FIELDS)},
           'required':sorted(FIELDS),'additionalProperties':False}
 UNKNOWN = {'value':None,'evidence':None,'line':None}
-PRICE_LINE = re.compile(r'^\s*(?:price|total|rate)\s*:\s*(\d[\d,.]*)\s*([A-Z]{3})', re.I)
 
 
 class ExtractionError(ValueError):
@@ -252,6 +251,7 @@ class Pipeline(Store):
         start = time.monotonic()
         model = provider.model
         noise=src['kind']=='text' and obvious_noise(src['content'])
+        withheld=None
         try:
             if noise:
                 fields,issues={f:dict(UNKNOWN) for f in FIELDS},[]
@@ -259,6 +259,9 @@ class Pipeline(Store):
             else:
                 raw,model = provider.extract(src['content'],{'category':req['category'],'summary':req['summary']})
                 fields,issues = grounded(raw,src['content'])
+                if conflicting_labeled_prices(src['content']) and fields['price']['value'] is not None:
+                    withheld=dict(fields['price'])
+                    fields['price']=dict(UNKNOWN)
         except Exception as exc:
             message=safe_provider_error(exc)
             with self.db:
@@ -266,13 +269,15 @@ class Pipeline(Store):
                 self.audit(actor,'extraction_failure',run_id,new={'source':sid,'message':message})
             raise ExtractionError('Extraction failed; no candidates saved. '+message) from None
         with self.db:
+            if withheld is not None:
+                self.audit(actor,'conflicting_price_withheld',sid,new={'source':sid,'run':run_id,'field':'price','original_candidate':withheld,'reason':'Multiple explicit labeled prices; clarification required'})
             for field,item in fields.items():
                 cid = 'FLD-'+uuid4().hex[:12]
                 self.db.execute('INSERT INTO candidates VALUES(?,?,?,?,?,?,?,?,?,?)',
                     (cid,sid,field,item['value'],item['evidence'],item['line'],'pending',None,None,None))
                 self.audit(actor,'candidate_added',cid,new={'source':sid,'field':field,'value':item['value']})
             insufficient=not any(fields[f]['value'] for f in SUBSTANTIVE)
-            status='insufficient' if insufficient else 'completed_with_flags' if issues else 'completed'
+            status='insufficient' if insufficient else 'completed_with_flags' if issues or conflicting_labeled_prices(src['content']) else 'completed'
             self._run(actor,run_id,sid,'validation' if noise else provider.mode,model,start,status,issues)
             if req['status']=='Collecting Quotes':
                 self._status(actor,src['request_id'],'Collecting Quotes','Review Needed')
@@ -319,9 +324,10 @@ class Pipeline(Store):
             reviewed = {}
             for f in sorted(FIELDS):
                 c = candidates.get(f)
-                supported = c and c['status'] in {'approve','correct'} and c['reviewed_value'] is not None
+                blocked=f=='price' and conflicting_labeled_prices(s['content'])
+                supported = c and c['status'] in {'approve','correct'} and c['reviewed_value'] is not None and not blocked
                 reviewed[f] = {'value':c['reviewed_value'] if supported else None,
-                    'status':c['status'] if c else 'not_extracted',
+                    'status':('open' if blocked and c and c['status'] in {'approve','correct'} else c['status']) if c else 'not_extracted',
                     'source_id':sid if supported else None,'line':c['reviewed_line'] if supported else None,
                     'evidence':c['reviewed_evidence'] if supported else None}
                 if f in REQUIRED and not supported and not insufficient:
@@ -336,8 +342,7 @@ class Pipeline(Store):
                     else:
                         kind, detail = 'pending_review', 'Required field awaits human review'
                     flag(kind,sid,f,detail)
-            prices = {(m[1],m[2].upper()) for line in s['content'].splitlines() if (m:=PRICE_LINE.match(line))}
-            if len(prices)>1:
+            if conflicting_labeled_prices(s['content']):
                 flag('conflict',sid,'price','Multiple explicit labeled prices; verify intended price')
             for run in self.runs(token,sid):
                 for f in json.loads(run['issues']):

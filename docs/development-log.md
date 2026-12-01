@@ -87,3 +87,8 @@ This log distinguishes proposed work, executed validation and human review. No t
 ## 2026-12-01 — simplified candidate filter
 
 - Student reported 58/58 local tests passed (27.054 seconds). Removed redundant separate Approved and Corrected filter options; the existing combined Approved / corrected filter matches both statuses. The distinct review actions, badges, source evidence and audit records remain unchanged. Extended the existing workbench regression test; total remains 58, updated execution pending.
+
+## 2026-12-01 — observed live conflict failure and guardrail
+
+- Student confirmed 58 tests passed locally (26.215s). Live AC scenario: three completed gpt-4.1-mini-2025-04-14 runs (10.461, 3.121, 4.102s), 23 approvals, one correction, three unresolved. Evidence ZIP inspected separately. Generator failure archive SR-9a942fea9451: run RUN-487c287bd1ee completed in 4.152447s, nine pending candidates, 17 audit events, no briefs or approved values. Model selected 850 EUR despite 1100 EUR alternative; conflict warning existed but prior backend allowed approval. Preserve original archive unchanged.
+- Shared labeled-price conflict rule now withholds candidate price before persistence, audits original grounded proposal, blocks single approval/correction and forces bulk approval to leave price open, including legacy candidates. Current comparison and readiness do not treat conflicting price as supported. UI hides approval/correction controls and explains revision requirement. Rule version comparison-v5. Does not claim general semantic conflict detection. Added two regression tests; 60 expected. CI and actual live retest pending.

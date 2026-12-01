@@ -3,9 +3,18 @@ import hashlib
 import hmac
 import json
 import secrets
+import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
+
+
+PRICE_LINE = re.compile(r'^\s*(?:price|total|rate)\s*:\s*(\d[\d,.]*)\s*([A-Z]{3})', re.I)
+
+def conflicting_labeled_prices(content):
+    """Conservative single-price policy; not a general quote parser."""
+    prices={(m[1],m[2].upper()) for line in content.splitlines() if (m:=PRICE_LINE.match(line))}
+    return len(prices)>1
 
 
 class PolicyError(ValueError):
@@ -254,6 +263,8 @@ class Store:
         c = self.db.execute('SELECT c.*,s.content,s.active,s.request_id FROM candidates c JOIN sources s ON s.id=c.source_id WHERE c.id=?',(cid,)).fetchone()
         if not c or not c['active'] or self.request(token,c['request_id'])['status']!='Review Needed':
             self.deny(actor,'review_outside_active_review',cid)
+        if c['field']=='price' and action in {'approve','correct'} and conflicting_labeled_prices(c['content']):
+            self.deny(actor,'conflicting_price_requires_revision',cid)
         if action=='approve' and c['proposed'] is not None:
             value,evidence,line=c['proposed'],c['evidence'],c['line']
         elif action=='correct':
@@ -291,7 +302,9 @@ class Store:
         with self.db:
             for c in candidates:
                 decision,value,evidence,line=action,None,None,None
-                if action=='approve':
+                if action=='approve' and c['field']=='price' and conflicting_labeled_prices(src['content']):
+                    decision='open'
+                elif action=='approve':
                     # Preserve explicit human corrections, rather than restoring a superseded proposal.
                     if c['status']=='correct':
                         value,evidence,line=c['reviewed_value'],c['reviewed_evidence'],c['reviewed_line']
@@ -316,13 +329,13 @@ class Store:
             self.deny(actor,'invalid_transition',rid)
         if new=='Ready for Decision':
             # Require explicit disposition of every expected field across two or more active offers.
-            rows=self.db.execute('SELECT s.id,c.field,c.status,c.reviewed_value FROM sources s LEFT JOIN candidates c ON c.source_id=s.id WHERE s.request_id=? AND s.active=1',(rid,)).fetchall()
+            rows=self.db.execute('SELECT s.id,s.content,c.field,c.status,c.reviewed_value FROM sources s LEFT JOIN candidates c ON c.source_id=s.id WHERE s.request_id=? AND s.active=1',(rid,)).fetchall()
             reviewed={}
             supported={}
             for row in rows:
                 reviewed.setdefault(row['id'],set())
                 supported.setdefault(row['id'],set())
-                if row['status'] in {'approve','correct'} and row['reviewed_value']:
+                if row['status'] in {'approve','correct'} and row['reviewed_value'] and not (row['field']=='price' and conflicting_labeled_prices(row['content'])):
                     supported[row['id']].add(row['field'])
                 if row['status'] in {'approve','correct','reject','open'}:
                     reviewed[row['id']].add(row['field'])

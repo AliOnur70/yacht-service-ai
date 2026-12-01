@@ -423,3 +423,44 @@ class PipelineTests(unittest.TestCase):
         self.assertNotIn('secret-token',str(self.db.audit_history(self.token)))
         self.assertEqual(self.db.candidates(self.token,sid),[])
         self.assertEqual(self.db.runs(self.token,sid)[0]['status'],'failed')
+
+    def test_live_conflict_withholds_grounded_price_and_preserves_proposal(self):
+        content='Vendor: A\nScope: service generator\nPrice: 850 EUR fixed total\nPrice: 1100 EUR fixed total'
+        sid=self.db.register_source(self.token,self.rid,'A','Conflict',content,authorized=True)
+        raw,_=self.offline.extract(content,{})
+        raw['price']={'value':'850','evidence':'850 EUR fixed total','line':3}
+        raw['currency']={'value':'EUR','evidence':'850 EUR fixed total','line':3}
+        raw['price_basis']={'value':'fixed total','evidence':'850 EUR fixed total','line':3}
+        provider,_=self.mock_live(raw)
+        self.db.extract(self.token,sid,provider,allow_external=True)
+        fields={c['field']:c for c in self.db.candidates(self.token,sid)}
+        self.assertIsNone(fields['price']['proposed'])
+        self.assertEqual(fields['currency']['proposed'],'EUR')
+        self.assertEqual(fields['price_basis']['proposed'],'fixed total')
+        self.assertEqual(self.db.runs(self.token,sid)[0]['status'],'completed_with_flags')
+        events=[a for a in self.db.audit_history(self.token) if a['action']=='conflicting_price_withheld']
+        self.assertEqual(json.loads(events[0]['new'])['original_candidate'],raw['price'])
+        self.assertTrue(any(f['type']=='conflict' for f in self.db.comparison(self.token,self.rid)['flags']))
+        for action in ('approve','correct'):
+            with self.assertRaises(PolicyError):
+                self.db.review(self.token,fields['price']['id'],action,value='850',evidence='850 EUR fixed total',line=3)
+        self.db.bulk_review(self.token,self.rid,sid,'approve')
+        self.assertIsNone(self.db.comparison(self.token,self.rid)['offers'][0]['fields']['price']['value'])
+
+    def test_legacy_conflicting_candidate_cannot_be_approved_and_revision_can(self):
+        content='Vendor: A\nScope: service generator\nPrice: 850 EUR fixed total\nPrice: 1100 EUR fixed total'
+        sid=self.db.register_source(self.token,self.rid,'A','Conflict',content,authorized=True)
+        self.db.extract(self.token,sid,self.offline)
+        # Simulate a persisted pre-fix candidate from the live failure.
+        with self.db.db:
+            self.db.db.execute("UPDATE candidates SET proposed='850', evidence='850 EUR fixed total', line=3 WHERE source_id=? AND field='price'",(sid,))
+        price=next(c for c in self.db.candidates(self.token,sid) if c['field']=='price')
+        with self.assertRaises(PolicyError):
+            self.db.review(self.token,price['id'],'approve')
+        self.db.bulk_review(self.token,self.rid,sid,'approve')
+        price=next(c for c in self.db.candidates(self.token,sid) if c['field']=='price')
+        self.assertEqual((price['proposed'],price['status'],price['reviewed_value']),('850','open',None))
+        revised=self.db.register_source(self.token,self.rid,'A','Clarification','Vendor: A\nScope: service generator\nPrice: 1100 EUR fixed total',revision_of=sid,authorized=True)
+        self.db.extract(self.token,revised,self.offline)
+        self.db.bulk_review(self.token,self.rid,revised,'approve')
+        self.assertEqual(self.db.comparison(self.token,self.rid)['offers'][0]['fields']['price']['value'],'1100')

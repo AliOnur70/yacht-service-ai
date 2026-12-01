@@ -89,6 +89,7 @@ def create_app(path=None):
         for s in sources:
             flags=by_source.pop(s['id'],[])
             s['exception_count']=len(flags)
+            s['price_conflict']=any(flag['type']=='conflict' and flag['field']=='price' for flag in flags)
             if flags:
                 groups.append({'id':s['id'],'label':s['vendor']+' — '+s['label'],'flags':flags})
         for sid,flags in by_source.items():

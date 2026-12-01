@@ -3,7 +3,7 @@
 **AI-Assisted Yacht Service Request and Vendor Quote Coordinator**  
 CEN 4010 — Principles of Software Engineering | Fall 2026
 
-> Development status: 58 tests passed locally on Windows (27.054 seconds) on the preceding grouped-exceptions build. Candidate status filter simplified; updated 58-test suite and live API validation pending.
+> Development status: 58 tests passed locally (26.215 seconds); three live AC extractions completed, with one human correction. Live generator test exposed ambiguous-price selection; deterministic conflict safeguard added, 60-test regression and live retest pending.
 
 ## Problem and purpose
 
@@ -121,3 +121,7 @@ The sidebar links Workspace, AI diagnostics, Audit history (authorized roles onl
 Previous verified CI: https://github.com/AliOnur70/yacht-service-ai/actions/runs/46729091196 (Windows/Linux success, 50 tests and offline evaluation). Four additional tests cover final operations; execution pending.
 
 The workbench groups source-specific exceptions by quotation (omitting sources with no flags), separates cross-vendor differences, and offers type filters and group controls. Vendor panels include counts and candidate-status filters; status colors have text labels. Alphabetical vendor ordering is a display-only sort, not a ranking, and does not alter comparison snapshots or acknowledgment fingerprints. Sticky request tabs provide a back-to-top link. Filters and panel controls are browser-local and reset on reload; review decisions remain persisted.
+
+### Explicit price conflict safeguard
+
+A live test (Dockside Power, 2026-12-01) proposed 850 EUR despite a second labeled price of 1100 EUR. The new shared deterministic rule withholds the price when multiple distinct labeled amount/currency pairs appear, records the grounded but withheld proposal in audit history, and prevents direct correction/approval and bulk approval from treating that price as established. Other supported fields may still be reviewed. Obtain vendor clarification and register a revision. The rule is intentionally narrow: it detects explicit Price/Total/Rate lines, not all natural-language ambiguity or legitimate itemized alternatives. Prior snapshots are retained; the old pending candidate remains historically visible but cannot be approved. New live runs require a fresh request or revised source. No database migration.

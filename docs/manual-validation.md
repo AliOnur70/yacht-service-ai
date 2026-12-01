@@ -57,3 +57,7 @@ Student confirmed the segmented review bar and 55-test local run (26.143 seconds
 ### Grouped exception workbench
 
 Retest generator review: five Dockside flags grouped, cross-vendor differences separate, no empty groups. Filter Conflict/Missing/Difference, expand/collapse visible groups, verify status colors and candidate filters, check vendor counts and alphabetical order, click source links with source panels collapsed or filtered, and confirm sticky tabs/back-to-top. Acknowledgment notes and original fingerprints must remain intact. Browser interaction tests are pending; server regression checks cover markup, grouping and presentation-only ordering.
+
+### Live conflict regression
+
+Preserve pre-fix SR-9a942fea9451 ZIP (price proposal 850, conflicting 1100, no approval). On a fresh generator scenario, live extraction of Dockside should withhold price, preserve missing availability, show conflict warning and block price approval/correction. Approve all should leave price unresolved; other supported values can be approved. Old pending candidate must not be approvable after update. Register clarified revision and verify normal review. Save post-fix evidence ZIP and compare with pre-fix archive. This is a narrow labeled-price safeguard, not general semantic accuracy.
