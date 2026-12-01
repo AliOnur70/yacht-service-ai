@@ -69,3 +69,8 @@ This log distinguishes proposed work, executed validation and human review. No t
 - Added persistent responsive sidebar, two additional synthetic scenarios (conflicting prices and untrusted/irrelevant text), read-only system health with API configuration presence and historical live attempt status, and an embedded user guide. No automatic external API probe or provider call is performed.
 - Added explicit-consent request-scoped evidence ZIP for coordinator/approver with original artifacts, review state, run records, historical/current saved briefs, PDF reports and related audit history. No account or session tables or environment secrets exported. Original source text and notes are not automatically redacted; inspect before sharing.
 - Four additional web tests added (54 expected); new CI and browser validation pending. Feature freeze recommended after this change; prioritize regression, live AI tests and final deliverables.
+
+## 2026-12-01 — review outcome visualization
+
+- Student reported 54/54 Windows tests passed (25.459 seconds); prior CI run 46734775382 passed both OS jobs. Browser screenshots confirmed sidebar, health, guide, and generator scenario review results (23 approved, four unresolved). Student identified a misleading full-green completion bar for five approved and four unresolved fields.
+- Replaced the single-color vendor progress bar with proportional approved/corrected (green), unresolved (yellow), rejected (red) and pending (gray) segments, a text legend and accessible description. Kept numerical completion distinct from review outcomes. Added one regression test (55 expected); execution and browser verification pending.

@@ -273,3 +273,33 @@ class WebTests(unittest.TestCase):
         self.post('logout')
         self.login('viewer')
         self.assertEqual(self.post('export',rid=rid,authorized='yes').status_code,403)
+
+    def test_review_distribution_mixed_outcomes(self):
+        from src.pipeline import OfflineProvider
+        self.login()
+        response=self.post('demo',scenario='generator_repair')
+        rid=response.headers['location'].split('/')[-1]
+        t=self.client.cookies['ys_session']
+        db=Pipeline(self.path)
+        source=db.sources(t,rid)[0]
+        sid=source['id']
+        db.extract(t,sid,OfflineProvider())
+        def panel():
+            html=self.client.get('/request/'+rid).text
+            start=html.index('id="'+sid+'"')
+            return html[start:html.index('</article>',start)]
+        html=panel()
+        self.assertIn('0/9 reviewed',html)
+        self.assertIn('outcome-pending" data-count="9" style="flex-grow:9"',html)
+        db.bulk_review(t,rid,sid,'approve')
+        html=panel()
+        self.assertIn('9/9 reviewed',html)
+        self.assertIn('5 approved or corrected, 4 unresolved, 0 rejected, 0 pending out of 9 fields',html)
+        self.assertIn('outcome-approved" data-count="5" style="flex-grow:5"',html)
+        self.assertIn('outcome-unresolved" data-count="4" style="flex-grow:4"',html)
+        candidate=next(c for c in db.candidates(t,sid) if c['field']=='duration')
+        db.review(t,candidate['id'],'reject')
+        html=panel()
+        self.assertIn('4 approved or corrected, 4 unresolved, 1 rejected, 0 pending out of 9 fields',html)
+        self.assertIn('outcome-rejected" data-count="1" style="flex-grow:1"',html)
+        db.close()

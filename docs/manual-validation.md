@@ -45,3 +45,7 @@ After updating, rerun the complete suite. In a fresh synthetic request verify pr
 ### Final operations retest
 
 Confirm the sidebar, three scenarios, built-in guide and health page. With no API key, verify no claim of live connectivity. Export an authorized synthetic request after saving a brief and inspect ZIP contents, original sources, review/audit records and reports. Verify no unrelated requests or account/session tables are included. Compare diagnostics with actual live runs later. Prior 50-test CI passed on Windows and Linux; new 54-test run pending.
+
+### Review outcome visualization
+
+Student screenshots of the generator scenario showed 9/9 reviewed for each vendor, including Dockside Power with five approved and four unresolved. The previous green progress bar represented completion only. The revised bar represents the outcome composition, with separate completion text and counts; verify the mixed green/yellow bar, red on rejection, and gray for pending. Updated regression execution and visual retest pending.
