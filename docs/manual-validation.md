@@ -25,3 +25,7 @@ Both exported JSON files were independently checked against the source text show
 5. Closed requests still displayed human decision required. Show workflow completed; Approved shows human approval recorded.
 
 The refinements do not require a database schema migration and do not rewrite historical comparison snapshots. The new comparison-rule version is comparison-v2. Regression tests cover redirects, readable labels, flag transitions and closure. Browser scroll restoration requires manual retesting. These are single-student observations, not the five-reviewer usability study specified in NFR-07. Live API evaluation and final performance testing are still pending.
+
+### Follow-up browser test
+
+The student ran all 31 regression tests on Windows (13.271 seconds, OK) and confirmed the scrolling fix worked. The student requested that opening another candidate automatically close the previous one. Candidate details now share a native HTML accordion group across the request page; original source evidence and nested correction panels are not grouped. The existing review redirect and scroll restoration remain unchanged. The existing web regression test now checks the accordion markup for all nine candidate fields. This follow-up commit requires a fresh regression run and browser verification of mutual exclusion.

@@ -38,3 +38,8 @@ This log distinguishes proposed work, executed validation and human review. No t
 - Student ran 28 tests on Windows (11.556 seconds) and completed the offline workflow through closure. Screenshots, two exported briefs and pasted audit history support the observations in [manual-validation.md](manual-validation.md).
 - Student reported that every review jumped to the top. Added fragment redirects and scroll/expanded-section restoration; improved pending/missing labels, revision wording and completed workflow messaging. No database schema migration. New comparison-rule version: comparison-v2; historical briefs unchanged.
 - Added three automated regression tests; execution of the updated suite and manual browser verification are pending at this commit. Prior 28-test evidence remains historical. Live AI validation remains pending.
+
+## 2026-12-01 — accordion refinement
+
+- Student confirmed all 31 tests passed on Windows (13.271 seconds) and the browser no longer jumped to the top on review.
+- Follow-up feedback: opening Scope should close an already expanded Price field. Added a shared native HTML details group for candidate fields, preserving source panels and scroll restoration. Extended the existing web test to check grouping markup; updated test execution and browser verification pending.

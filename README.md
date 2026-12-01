@@ -3,7 +3,7 @@
 **AI-Assisted Yacht Service Request and Vendor Quote Coordinator**  
 CEN 4010 — Principles of Software Engineering | Fall 2026
 
-> Development status: local web prototype implemented; 28 tests passed on the previous build in development and on Windows; student completed the offline browser workflow. Usability fixes and three regression tests added; updated suite and browser retest pending. Live API validation and final documentation remain pending.
+> Development status: local web prototype implemented; student completed the offline browser workflow and passed 31 tests on Windows (13.271 seconds) on the initial usability refinement. Scroll restoration confirmed in the browser. Follow-up accordion refinement added; updated regression and browser verification pending. Live API validation and final documentation remain pending.
 
 ## Problem and purpose
 

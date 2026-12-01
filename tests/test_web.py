@@ -105,7 +105,8 @@ class WebTests(unittest.TestCase):
         response=self.post('review',rid=rid,sid=sid,cid=cid,decision='approve')
         self.assertEqual(response.headers['location'],'/request/'+rid+'#'+cid)
         html=self.client.get('/request/'+rid).text
-        self.assertIn('id="'+cid+'"',html)
+        self.assertIn('id="'+cid+'" name="candidate-review"',html)
+        self.assertEqual(html.count('name="candidate-review"'),9)
         self.assertIn('Approved',html)
         self.assertIn('/static/review.js',html)
         self.assertEqual(self.client.get('/static/review.js').status_code,200)
