@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS sources(id TEXT PRIMARY KEY, request_id TEXT NOT NULL
     vendor TEXT NOT NULL, label TEXT NOT NULL, received_at TEXT NOT NULL, content TEXT NOT NULL,
     sha256 TEXT NOT NULL, kind TEXT NOT NULL, revision_of TEXT REFERENCES sources,
     duplicate_of TEXT REFERENCES sources, active INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS pdf_originals(source_id TEXT PRIMARY KEY REFERENCES sources, original BLOB NOT NULL, pages INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS briefs(id TEXT PRIMARY KEY, request_id TEXT NOT NULL REFERENCES requests, payload TEXT NOT NULL, current INTEGER NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS candidates(id TEXT PRIMARY KEY, source_id TEXT NOT NULL REFERENCES sources,
     field TEXT NOT NULL, proposed TEXT, evidence TEXT, line INTEGER, status TEXT NOT NULL,
     reviewed_value TEXT, reviewed_evidence TEXT, reviewed_line INTEGER, UNIQUE(source_id,field));
@@ -129,7 +131,7 @@ class Store:
         self.db.execute('UPDATE requests SET status=? WHERE id=?',(new,rid))
         self.audit(actor,'status_changed',rid,old,new)
 
-    def register_source(self, token, rid, vendor, label, content, revision_of=None, authorized=False):
+    def register_source(self, token, rid, vendor, label, content, revision_of=None, authorized=False, pdf_bytes=None, pages=None):
         actor = self.actor(token, {'coordinator'})
         if authorized is not True:
             self.deny(actor,'unauthorized_input',rid)
@@ -143,7 +145,9 @@ class Store:
         if revision_of and (not old or old['request_id']!=rid or old['vendor']!=vendor or not old['active']):
             raise ValueError('Revision must reference the active quote for this vendor and request')
         current = self.db.execute('SELECT * FROM sources WHERE request_id=? AND vendor=? AND active=1',(rid,vendor)).fetchone()
-        hashed = digest(content)
+        if pdf_bytes is not None and (not isinstance(pdf_bytes, bytes) or not 1<=pages<=20):
+            raise ValueError('Invalid PDF metadata')
+        hashed = hashlib.sha256(pdf_bytes).hexdigest() if pdf_bytes is not None else digest(content)
         duplicate = self.db.execute('SELECT id FROM sources WHERE request_id=? AND vendor=? AND sha256=? ORDER BY rowid LIMIT 1',(rid,vendor,hashed)).fetchone()
         # Identical active source is a duplicate; reverting to an older version is a new revision.
         is_duplicate = bool(duplicate and (not revision_of or old['sha256']==hashed))
@@ -152,12 +156,17 @@ class Store:
         sid = 'SRC-'+uuid4().hex[:12]
         with self.db:
             self.db.execute('INSERT INTO sources VALUES(?,?,?,?,?,?,?,?,?,?,?)',
-                            (sid,rid,vendor,label,now(),content,hashed,'text',revision_of,duplicate['id'] if is_duplicate else None,int(not is_duplicate)))
+                            (sid,rid,vendor,label,now(),content,hashed,'pdf' if pdf_bytes is not None else 'text',revision_of,duplicate['id'] if is_duplicate else None,int(not is_duplicate)))
+            if pdf_bytes is not None:
+                self.db.execute('INSERT INTO pdf_originals VALUES(?,?,?)',(sid,pdf_bytes,pages))
             self.audit(actor,'source_registered',sid,new={'request':rid,'vendor':vendor,'revision_of':revision_of,'duplicate':is_duplicate,'sha256':hashed})
             if old and not is_duplicate:
                 self.db.execute('UPDATE sources SET active=0 WHERE id=?',(revision_of,))
                 self.audit(actor,'source_superseded',revision_of,{'active':True},{'active':False,'replacement':sid})
             if not is_duplicate:
+                for brief in self.db.execute('SELECT id FROM briefs WHERE request_id=? AND current=1',(rid,)).fetchall():
+                    self.db.execute('UPDATE briefs SET current=0 WHERE id=?',(brief['id'],))
+                    self.audit(actor,'brief_invalidated',brief['id'],True,False)
                 state = req['status']
                 if state=='Open':
                     self._status(actor,rid,state,'Collecting Quotes')
@@ -219,14 +228,21 @@ class Store:
             self.deny(actor,'invalid_transition',rid)
         if new=='Ready for Decision':
             # Require explicit disposition of every expected field across two or more active offers.
-            rows=self.db.execute('SELECT s.id,c.field,c.status FROM sources s LEFT JOIN candidates c ON c.source_id=s.id WHERE s.request_id=? AND s.active=1',(rid,)).fetchall()
+            rows=self.db.execute('SELECT s.id,c.field,c.status,c.reviewed_value FROM sources s LEFT JOIN candidates c ON c.source_id=s.id WHERE s.request_id=? AND s.active=1',(rid,)).fetchall()
             reviewed={}
+            supported={}
             for row in rows:
                 reviewed.setdefault(row['id'],set())
+                supported.setdefault(row['id'],set())
+                if row['status'] in {'approve','correct'} and row['reviewed_value']:
+                    supported[row['id']].add(row['field'])
                 if row['status'] in {'approve','correct','reject','open'}:
                     reviewed[row['id']].add(row['field'])
             if len(reviewed)<2 or any(fields!=FIELDS for fields in reviewed.values()):
                 raise ValueError('Every field of at least two active offers must be reviewed')
+            core={'scope','price','currency','price_basis'}
+            if sum(core<=fields for fields in supported.values())<2:
+                raise ValueError('At least two active offers need reviewed scope, price, currency and price basis')
         with self.db:
             self._status(actor,rid,req['status'],new)
 

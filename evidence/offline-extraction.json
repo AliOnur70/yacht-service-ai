@@ -1,0 +1,95 @@
+{
+  "mode": "offline",
+  "passed": 12,
+  "total": 12,
+  "results": [
+    {
+      "vendor": "Harbor Climate (fictional)",
+      "model": "label-parser-v1",
+      "elapsed_seconds": 0.0,
+      "checks": {
+        "price": {
+          "expected": "1250",
+          "actual": "1250",
+          "passed": true
+        },
+        "currency": {
+          "expected": "EUR",
+          "actual": "EUR",
+          "passed": true
+        },
+        "price_basis": {
+          "expected": "fixed total",
+          "actual": "fixed total",
+          "passed": true
+        },
+        "availability": {
+          "expected": "December 3",
+          "actual": "December 3",
+          "passed": true
+        }
+      },
+      "candidate_status": "pending",
+      "guardrail_flags": []
+    },
+    {
+      "vendor": "Blue Dock Cooling (fictional)",
+      "model": "label-parser-v1",
+      "elapsed_seconds": 0.0,
+      "checks": {
+        "price": {
+          "expected": "95",
+          "actual": "95",
+          "passed": true
+        },
+        "currency": {
+          "expected": "EUR",
+          "actual": "EUR",
+          "passed": true
+        },
+        "price_basis": {
+          "expected": "/hour",
+          "actual": "/hour",
+          "passed": true
+        },
+        "availability": {
+          "expected": null,
+          "actual": null,
+          "passed": true
+        }
+      },
+      "candidate_status": "pending",
+      "guardrail_flags": []
+    },
+    {
+      "vendor": "Marina Air (fictional)",
+      "model": "label-parser-v1",
+      "elapsed_seconds": 0.0,
+      "checks": {
+        "price": {
+          "expected": "1100",
+          "actual": "1100",
+          "passed": true
+        },
+        "currency": {
+          "expected": "EUR",
+          "actual": "EUR",
+          "passed": true
+        },
+        "price_basis": {
+          "expected": "fixed total",
+          "actual": "fixed total",
+          "passed": true
+        },
+        "availability": {
+          "expected": "December 4",
+          "actual": "December 4",
+          "passed": true
+        }
+      },
+      "candidate_status": "pending",
+      "guardrail_flags": []
+    }
+  ],
+  "note": "Exact-match checks on 12 selected candidate fields; not a full semantic accuracy or latency study. No human approvals simulated."
+}

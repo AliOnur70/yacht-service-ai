@@ -1,0 +1,28 @@
+test_all_open_cannot_be_ready (test_pipeline.PipelineTests.test_all_open_cannot_be_ready) ... ok
+test_conflicting_labeled_prices (test_pipeline.PipelineTests.test_conflicting_labeled_prices) ... ok
+test_grounding_rejects_boolean_line_and_wrong_location (test_pipeline.PipelineTests.test_grounding_rejects_boolean_line_and_wrong_location) ... ok
+test_human_approval_requires_current_brief (test_pipeline.PipelineTests.test_human_approval_requires_current_brief) ... ok
+test_invalid_evidence_becomes_unknown (test_pipeline.PipelineTests.test_invalid_evidence_becomes_unknown) ... ok
+test_live_adapter_contract_and_consent (test_pipeline.PipelineTests.test_live_adapter_contract_and_consent) ... ok
+test_malformed_model_output_fails_and_retry_works (test_pipeline.PipelineTests.test_malformed_model_output_fails_and_retry_works) ... ok
+test_pdf_original_and_page_evidence (test_pipeline.PipelineTests.test_pdf_original_and_page_evidence) ... ok
+test_pdf_rejection_and_access (test_pipeline.PipelineTests.test_pdf_rejection_and_access) ... ok
+test_pending_fields_not_in_comparison (test_pipeline.PipelineTests.test_pending_fields_not_in_comparison) ... ok
+test_provider_failure_no_fallback_or_candidates (test_pipeline.PipelineTests.test_provider_failure_no_fallback_or_candidates) ... ok
+test_three_vendor_comparison_and_revision (test_pipeline.PipelineTests.test_three_vendor_comparison_and_revision) ... ok
+test_bad_revision_and_missing_review (test_store.StoreTests.test_bad_revision_and_missing_review) ... ok
+test_grounded_correction_keeps_candidate (test_store.StoreTests.test_grounded_correction_keeps_candidate) ... ok
+test_invalid_transition_and_approval_role (test_store.StoreTests.test_invalid_transition_and_approval_role) ... ok
+test_logout_revokes_session (test_store.StoreTests.test_logout_revokes_session) ... ok
+test_request_persists (test_store.StoreTests.test_request_persists) ... ok
+test_revision_preserves_original_and_reopens (test_store.StoreTests.test_revision_preserves_original_and_reopens) ... ok
+test_source_duplicate_preserved (test_store.StoreTests.test_source_duplicate_preserved) ... ok
+test_unauthorized_source_not_saved (test_store.StoreTests.test_unauthorized_source_not_saved) ... ok
+test_unknown_yacht (test_store.StoreTests.test_unknown_yacht) ... ok
+test_unsupported_candidate_and_unknown_approval (test_store.StoreTests.test_unsupported_candidate_and_unknown_approval) ... ok
+test_viewer_cannot_write (test_store.StoreTests.test_viewer_cannot_write) ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 4.005s
+
+OK

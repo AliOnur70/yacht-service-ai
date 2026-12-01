@@ -27,8 +27,11 @@ class StoreTests(unittest.TestCase):
         for i in range(2):
             sid=self.quote(i)
             for field in FIELDS:
-                cid=self.store.add_candidate(self.token,sid,field,None)
-                self.store.review(self.token,cid,'open')
+                core={'scope':('two',2),'price':(('1250' if i==0 else '95'),3),'currency':('EUR',3),'price_basis':(('fixed total' if i==0 else '/hour'),3)}
+                value,line=core.get(field,(None,None))
+                evidence=self.data['quotes'][i]['content'].splitlines()[line-1] if line else None
+                cid=self.store.add_candidate(self.token,sid,field,value,evidence,line)
+                self.store.review(self.token,cid,'approve' if value else 'open')
         self.store.transition(self.token,self.rid,'Ready for Decision')
 
     def test_request_persists(self):

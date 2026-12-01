@@ -1,0 +1,190 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import fitz
+from src.pipeline import Pipeline, OfflineProvider, OpenAIProvider, MODEL, PROMPT_VERSION, UNKNOWN, grounded
+from src.store import FIELDS, PolicyError
+
+
+class PipelineTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db = Pipeline(Path(self.tmp.name)/'test.db')
+        self.db.bootstrap_user('coordinator','test-only-password','coordinator')
+        self.token = self.db.login('coordinator','test-only-password')
+        self.data = json.loads((Path(__file__).parents[1]/'data/ac_maintenance.json').read_text())
+        self.rid = self.db.create_request(self.token,**self.data['request'],authorized=True)
+        self.offline = OfflineProvider()
+
+    def tearDown(self):
+        self.db.close()
+        self.tmp.cleanup()
+
+    def source(self,i=0):
+        return self.db.register_source(self.token,self.rid,**self.data['quotes'][i],authorized=True)
+
+    def review(self,sid):
+        for c in self.db.candidates(self.token,sid):
+            self.db.review(self.token,c['id'],'approve' if c['proposed'] else 'open')
+
+    def prepare(self):
+        ids = [self.source(i) for i in range(3)]
+        for sid in ids:
+            self.db.extract(self.token,sid,self.offline)
+            self.review(sid)
+        self.db.transition(self.token,self.rid,'Ready for Decision')
+        return ids
+
+    def mock_live(self,raw,status='completed'):
+        client = Mock()
+        client.responses.create.return_value = SimpleNamespace(status=status,output_text=json.dumps(raw),model=MODEL)
+        return OpenAIProvider(client),client
+
+    def test_live_adapter_contract_and_consent(self):
+        sid = self.source()
+        raw,_ = self.offline.extract(self.data['quotes'][0]['content'],{})
+        provider,client = self.mock_live(raw)
+        with self.assertRaises(PolicyError):
+            self.db.extract(self.token,sid,provider)
+        client.responses.create.assert_not_called()
+        self.db.extract(self.token,sid,provider,allow_external=True)
+        args = client.responses.create.call_args.kwargs
+        self.assertEqual(args['model'],MODEL)
+        self.assertTrue(args['text']['format']['strict'])
+        self.assertFalse(args['store'])
+        self.assertIn('source_lines',json.loads(args['input']))
+        run = self.db.runs(self.token,sid)[0]
+        self.assertEqual((run['mode'],run['version']),('live',PROMPT_VERSION))
+        self.assertTrue(all(c['status']=='pending' for c in self.db.candidates(self.token,sid)))
+
+    def test_invalid_evidence_becomes_unknown(self):
+        sid = self.source()
+        raw,_ = self.offline.extract(self.data['quotes'][0]['content'],{})
+        raw['price'] = {'value':'9999','evidence':'Price: 9999 EUR','line':3}
+        provider,_ = self.mock_live(raw)
+        self.db.extract(self.token,sid,provider,allow_external=True)
+        price = next(c for c in self.db.candidates(self.token,sid) if c['field']=='price')
+        self.assertIsNone(price['proposed'])
+        self.assertIn('price',json.loads(self.db.runs(self.token,sid)[0]['issues']))
+        self.assertTrue(any(f['type']=='unsupported' for f in self.db.comparison(self.token,self.rid)['flags']))
+
+    def test_malformed_model_output_fails_and_retry_works(self):
+        sid = self.source()
+        provider,_ = self.mock_live({'price':'9999'})
+        with self.assertRaises(ValueError):
+            self.db.extract(self.token,sid,provider,allow_external=True)
+        self.assertEqual(self.db.candidates(self.token,sid),[])
+        self.assertEqual(self.db.runs(self.token,sid)[0]['status'],'failed')
+        self.db.extract(self.token,sid,self.offline)
+        self.assertEqual(len(self.db.candidates(self.token,sid)),len(FIELDS))
+        with self.assertRaises(ValueError):
+            self.db.extract(self.token,sid,self.offline)
+
+    def test_provider_failure_no_fallback_or_candidates(self):
+        sid = self.source()
+        provider,client = self.mock_live({})
+        client.responses.create.side_effect = RuntimeError('private credential detail')
+        with self.assertRaisesRegex(ValueError,'Extraction failed'):
+            self.db.extract(self.token,sid,provider,allow_external=True)
+        self.assertEqual(self.db.candidates(self.token,sid),[])
+        self.assertNotIn('credential',str(self.db.runs(self.token,sid)))
+
+    def test_pdf_original_and_page_evidence(self):
+        with fitz.open() as doc:
+            page = doc.new_page()
+            page.insert_text((72,72),self.data['quotes'][0]['content'])
+            raw = doc.tobytes()
+        sid = self.db.register_pdf(self.token,self.rid,'Harbor Climate (fictional)','Quote PDF',raw,authorized=True)
+        self.assertEqual(self.db.original_pdf(self.token,sid),raw)
+        self.assertEqual(self.db.sources(self.token,self.rid)[0]['kind'],'pdf')
+        self.db.extract(self.token,sid,self.offline)
+        price = next(c for c in self.db.candidates(self.token,sid) if c['field']=='price')
+        self.assertEqual(price['proposed'],'1250')
+        self.assertEqual(price['line'],4)
+
+    def test_pdf_rejection_and_access(self):
+        with self.assertRaises(PolicyError):
+            self.db.register_pdf(self.token,self.rid,'A','PDF',b'invalid')
+        with self.assertRaises(ValueError):
+            self.db.register_pdf(self.token,self.rid,'A','PDF',b'invalid',authorized=True)
+        with fitz.open() as doc:
+            doc.new_page()
+            raw = doc.tobytes()
+        with self.assertRaises(ValueError):
+            self.db.register_pdf(self.token,self.rid,'A','PDF',raw,authorized=True)
+        self.assertEqual(self.db.sources(self.token,self.rid),[])
+        self.assertTrue(any(a['action']=='pdf_rejected' for a in self.db.audit_history(self.token)))
+
+    def test_pending_fields_not_in_comparison(self):
+        sid = self.source()
+        self.db.extract(self.token,sid,self.offline)
+        fields = self.db.comparison(self.token,self.rid)['offers'][0]['fields']
+        self.assertIsNone(fields['price']['value'])
+        self.assertEqual(fields['price']['status'],'pending')
+        with self.assertRaises(ValueError):
+            self.db.compose_brief(self.token,self.rid)
+
+    def test_three_vendor_comparison_and_revision(self):
+        ids = self.prepare()
+        self.source(0)
+        bid,brief = self.db.compose_brief(self.token,self.rid)
+        self.assertEqual(len(brief['offers']),3)
+        self.assertTrue(brief['human_decision_required'])
+        self.assertEqual([o['fields']['price']['value'] for o in brief['offers']],['1250','95','1100'])
+        self.assertTrue(any(f['type']=='missing' and f['field']=='availability' for f in brief['flags']))
+        self.assertTrue(any(f['type']=='difference' and f['field']=='price_basis' for f in brief['flags']))
+        self.assertTrue(any(f['type']=='duplicate' for f in brief['flags']))
+        for offer in brief['offers']:
+            src = next(s for s in self.db.sources(self.token,self.rid) if s['id']==offer['source_id'])
+            for f in offer['fields'].values():
+                if f['value']:
+                    self.assertIn(f['evidence'],src['content'].splitlines()[f['line']-1])
+                    self.assertIn(f['value'],f['evidence'])
+                    self.assertEqual(f['source_id'],src['id'])
+        new = self.db.register_source(self.token,self.rid,**self.data['revision'],revision_of=ids[0],authorized=True)
+        self.assertEqual(self.db.request(self.token,self.rid)['status'],'Review Needed')
+        self.assertEqual(self.db.db.execute('SELECT current FROM briefs WHERE id=?',(bid,)).fetchone()[0],0)
+        self.db.extract(self.token,new,self.offline)
+        self.review(new)
+        self.db.transition(self.token,self.rid,'Ready for Decision')
+        _,current = self.db.compose_brief(self.token,self.rid)
+        self.assertEqual([o['fields']['price']['value'] for o in current['offers']],['95','1100','1350'])
+
+    def test_conflicting_labeled_prices(self):
+        sid = self.db.register_source(self.token,self.rid,'A','Conflict','Price: 100 EUR fixed total\nPrice: 200 EUR fixed total',authorized=True)
+        self.db.extract(self.token,sid,self.offline)
+        self.assertTrue(any(f['type']=='conflict' for f in self.db.comparison(self.token,self.rid)['flags']))
+        self.assertIsNone(next(c for c in self.db.candidates(self.token,sid) if c['field']=='price')['proposed'])
+
+    def test_all_open_cannot_be_ready(self):
+        for i in range(2):
+            sid = self.source(i)
+            self.db.extract(self.token,sid,self.offline)
+            for c in self.db.candidates(self.token,sid):
+                self.db.review(self.token,c['id'],'open')
+        with self.assertRaises(ValueError):
+            self.db.transition(self.token,self.rid,'Ready for Decision')
+
+    def test_human_approval_requires_current_brief(self):
+        self.prepare()
+        self.db.bootstrap_user('owner','test-only-password','approver')
+        owner = self.db.login('owner','test-only-password')
+        with self.assertRaises(ValueError):
+            self.db.transition(owner,self.rid,'Approved')
+        self.db.compose_brief(self.token,self.rid)
+        with self.assertRaises(PolicyError):
+            self.db.transition(self.token,self.rid,'Approved')
+        self.db.transition(owner,self.rid,'Approved')
+        self.assertEqual(self.db.request(owner,self.rid)['status'],'Approved')
+
+    def test_grounding_rejects_boolean_line_and_wrong_location(self):
+        raw = {f:dict(UNKNOWN) for f in FIELDS}
+        raw['price']={'value':'10','evidence':'10','line':True}
+        raw['scope']={'value':'service','evidence':'service','line':1}
+        clean,issues = grounded(raw,'10\nservice')
+        self.assertEqual(set(issues),{'price','scope'})
+        self.assertEqual(clean['price'],UNKNOWN)
