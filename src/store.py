@@ -265,9 +265,49 @@ class Store:
         else:
             raise ValueError('Invalid review action or unknown value')
         with self.db:
-            self.db.execute('UPDATE candidates SET status=?,reviewed_value=?,reviewed_evidence=?,reviewed_line=? WHERE id=?',(action,value,evidence,line,cid))
-            self.audit(actor,'field_reviewed',cid,{'status':c['status'],'value':c['reviewed_value'],'evidence':c['reviewed_evidence'],'line':c['reviewed_line']},
-                       {'status':action,'value':value,'source':c['source_id'],'evidence':evidence,'line':line})
+            self._write_review(actor,c,action,value,evidence,line)
+
+    def _write_review(self,actor,c,action,value,evidence,line):
+        self.db.execute('UPDATE candidates SET status=?,reviewed_value=?,reviewed_evidence=?,reviewed_line=? WHERE id=?',(action,value,evidence,line,c['id']))
+        self.audit(actor,'field_reviewed',c['id'],{'status':c['status'],'value':c['reviewed_value'],'evidence':c['reviewed_evidence'],'line':c['reviewed_line']},
+                   {'status':action,'value':value,'source':c['source_id'],'evidence':evidence,'line':line})
+
+    def bulk_review(self,token,rid,sid,action):
+        """Explicit coordinator action for one source; never approves a vendor or spend."""
+        actor=self.actor(token,{'coordinator'})
+        req=self.request(token,rid)
+        if req['status']!='Review Needed':
+            self.deny(actor,'bulk_review_outside_review',rid)
+        if action not in {'approve','open','reject'}:
+            raise ValueError('Invalid bulk review action')
+        src=self.db.execute('SELECT * FROM sources WHERE id=? AND request_id=? AND active=1',(sid,rid)).fetchone()
+        if not src:
+            raise ValueError('An active source in this request is required')
+        candidates=self.db.execute('SELECT * FROM candidates WHERE source_id=? ORDER BY field',(sid,)).fetchall()
+        if {c['field'] for c in candidates}!=FIELDS:
+            raise ValueError('Extract or capture all candidate fields before bulk review')
+        lines=src['content'].splitlines()
+        counts={'approve':0,'open':0,'reject':0,'preserved_corrections':0}
+        with self.db:
+            for c in candidates:
+                decision,value,evidence,line=action,None,None,None
+                if action=='approve':
+                    # Preserve explicit human corrections, rather than restoring a superseded proposal.
+                    if c['status']=='correct':
+                        value,evidence,line=c['reviewed_value'],c['reviewed_evidence'],c['reviewed_line']
+                        decision='correct'
+                    else:
+                        value,evidence,line=c['proposed'],c['evidence'],c['line']
+                    valid=isinstance(value,str) and bool(value.strip()) and isinstance(evidence,str) and bool(evidence) and type(line) is int and 1<=line<=len(lines) and evidence in lines[line-1] and value in evidence
+                    if not valid:
+                        decision,value,evidence,line='open',None,None,None
+                    elif decision=='correct':
+                        counts['preserved_corrections']+=1
+                        continue
+                self._write_review(actor,c,decision,value,evidence,line)
+                counts[decision]+=1
+            self.audit(actor,'bulk_review',sid,new={'request':rid,'action':action,'counts':counts})
+        return counts
 
     def transition(self, token, rid, new):
         actor = self.actor(token, {'approver'} if new in {'Approved','Closed'} else {'coordinator'})

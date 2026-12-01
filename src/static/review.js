@@ -5,8 +5,21 @@
     const key = 'yachtservice:review:' + location.pathname;
     document.addEventListener('submit', event => {
         const form = event.target;
-        if (!(form instanceof HTMLFormElement) ||
-            !['/action/review', '/action/extract'].includes(new URL(form.action).pathname)) return;
+        if (!(form instanceof HTMLFormElement)) return;
+        const action = new URL(form.action).pathname;
+        if (!['/action/review', '/action/extract', '/action/bulk_review'].includes(action)) return;
+        if (action === '/action/bulk_review') {
+            const decision = event.submitter?.value;
+            const prompts = {
+                approve: 'Confirm you have checked the original source. Approve all supported candidates, preserve corrections, and leave unknown fields unresolved?',
+                open: 'Leave all nine fields unresolved? Previous review history will be retained.',
+                reject: 'Reject all nine candidate fields? Previous review history will be retained.'
+            };
+            if (!prompts[decision] || !window.confirm(prompts[decision])) {
+                event.preventDefault();
+                return;
+            }
+        }
         const anchor = form.closest('.field, .source');
         if (!anchor || !anchor.id) return;
         const states = Array.from(document.querySelectorAll('#sources details[id]'),

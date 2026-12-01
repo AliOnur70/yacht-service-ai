@@ -3,7 +3,7 @@
 **AI-Assisted Yacht Service Request and Vendor Quote Coordinator**  
 CEN 4010 — Principles of Software Engineering | Fall 2026
 
-> Development status: local web prototype implemented; student completed the offline browser workflow, passed 31 tests on Windows (13.271 seconds) on the initial usability refinement, and confirmed scroll/accordion behavior. Hybrid input and source-quality refinements added; updated 38-test regression suite and live API validation remain pending.
+> Development status: local web prototype implemented; student completed the offline browser workflow and passed 31 tests on Windows on an earlier build. Hybrid input, source quality and bulk human review refinements added; updated 42-test regression suite and live API validation remain pending.
 
 ## Problem and purpose
 
@@ -105,3 +105,7 @@ Manual Windows workflow evidence and user feedback: [manual validation](docs/man
 - **Structured manual entry:** create a clearly identified human-entered capture record (whitespace normalized; currency uppercased). No model call; candidates still require explicit review. Leave unknown fields blank.
 
 A narrow noise heuristic catches punctuation-only and repeated-letter text; it cannot reliably classify arbitrary meaningless prose. If extraction yields no useful quote facts, the source is flagged and omitted from comparison, and readiness is blocked until it is resolved or excluded. A coordinator can exclude any unsuitable active source with a reason before final approval; the audit, source and review history remain. New source exclusions use an additive database table created on startup. Original saved briefs are retained; changed active sources invalidate current briefs. The latest rule version is comparison-v3. See [manual validation](docs/manual-validation.md).
+
+### Bulk human review
+
+After checking a source's evidence, a coordinator may explicitly approve all supported candidates, leave all open, or reject all for that source. Approve all preserves valid existing corrections and leaves unknown/unsupported candidates unresolved. Individual field decisions remain available. Each changed field and the batch summary are audited. Bulk review is not vendor approval or an automated decision.

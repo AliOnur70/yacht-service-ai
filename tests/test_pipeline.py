@@ -295,3 +295,55 @@ class PipelineTests(unittest.TestCase):
         self.db.exclude_source(self.token,self.rid,sid,'No quote details')
         self.db.transition(self.token,self.rid,'Ready for Decision')
         self.assertEqual(self.db.request(self.token,self.rid)['status'],'Ready for Decision')
+
+    def test_bulk_review_unknowns_and_individual_override(self):
+        sid=self.source(1)
+        self.db.extract(self.token,sid,self.offline)
+        counts=self.db.bulk_review(self.token,self.rid,sid,'approve')
+        self.assertEqual(counts,{'approve':6,'open':3,'reject':0,'preserved_corrections':0})
+        rows={c['field']:c for c in self.db.candidates(self.token,sid)}
+        self.assertEqual(rows['availability']['status'],'open')
+        self.assertIsNone(rows['availability']['reviewed_value'])
+        self.assertEqual(rows['price']['reviewed_value'],'95')
+        self.db.review(self.token,rows['price']['id'],'open')
+        self.assertEqual(next(c for c in self.db.candidates(self.token,sid) if c['field']=='price')['status'],'open')
+        self.db.bulk_review(self.token,self.rid,sid,'reject')
+        self.assertTrue(all(c['status']=='reject' and c['reviewed_value'] is None for c in self.db.candidates(self.token,sid)))
+        self.db.bulk_review(self.token,self.rid,sid,'open')
+        self.assertTrue(all(c['status']=='open' for c in self.db.candidates(self.token,sid)))
+        audit=self.db.audit_history(self.token)
+        self.assertEqual(sum(a['action']=='bulk_review' for a in audit),3)
+        self.assertEqual(sum(a['action']=='field_reviewed' for a in audit),28)
+
+    def test_bulk_review_preserves_corrections_and_other_sources(self):
+        sid=self.source(0)
+        other=self.source(1)
+        self.db.extract(self.token,sid,self.offline)
+        self.db.extract(self.token,other,self.offline)
+        scope=next(c for c in self.db.candidates(self.token,sid) if c['field']=='scope')
+        self.db.review(self.token,scope['id'],'correct','two salon AC units','Scope: service two salon AC units',2)
+        counts=self.db.bulk_review(self.token,self.rid,sid,'approve')
+        self.assertEqual(counts['preserved_corrections'],1)
+        self.assertEqual(counts['approve'],8)
+        row=next(c for c in self.db.candidates(self.token,sid) if c['field']=='scope')
+        self.assertEqual((row['status'],row['reviewed_value']),('correct','two salon AC units'))
+        self.assertTrue(all(c['status']=='pending' for c in self.db.candidates(self.token,other)))
+
+    def test_bulk_review_authorization_and_source_boundary(self):
+        sid=self.source(0)
+        self.db.extract(self.token,sid,self.offline)
+        self.db.bootstrap_user('owner','test-only-password','approver')
+        owner=self.db.login('owner','test-only-password')
+        with self.assertRaises(PolicyError):
+            self.db.bulk_review(owner,self.rid,sid,'approve')
+        other=self.db.create_request(self.token,**self.data['request'],authorized=True)
+        self.db.transition(self.token,other,'Collecting Quotes')
+        self.db.transition(self.token,other,'Review Needed')
+        with self.assertRaises(ValueError):
+            self.db.bulk_review(self.token,other,sid,'approve')
+        with self.assertRaises(ValueError):
+            self.db.bulk_review(self.token,self.rid,sid,'correct')
+        self.assertTrue(all(c['status']=='pending' for c in self.db.candidates(self.token,sid)))
+        self.db.exclude_source(self.token,self.rid,sid,'Test exclusion')
+        with self.assertRaises(ValueError):
+            self.db.bulk_review(self.token,self.rid,sid,'approve')

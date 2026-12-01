@@ -132,3 +132,23 @@ class WebTests(unittest.TestCase):
         html=self.client.get('/request/'+rid).text
         self.assertIn('Original evidence retained',html)
         self.assertIn('source_excluded',self.client.get('/audit').text)
+
+    def test_bulk_review_buttons_and_route(self):
+        self.login()
+        rid=self.demo()
+        db=Pipeline(self.path)
+        sid=db.db.execute('SELECT id FROM sources WHERE request_id=?',(rid,)).fetchone()[0]
+        db.close()
+        self.assertEqual(self.post('extract',rid=rid,sid=sid,mode='offline').status_code,303)
+        html=self.client.get('/request/'+rid).text
+        for label in ['Approve all','Leave all open','Reject all']:
+            self.assertIn(label,html)
+        self.assertEqual(self.client.post('/action/bulk_review',data={'rid':rid,'sid':sid,'decision':'approve'}).status_code,403)
+        response=self.post('bulk_review',rid=rid,sid=sid,decision='approve')
+        self.assertEqual(response.status_code,303)
+        self.assertEqual(response.headers['location'],'/request/'+rid+'#'+sid)
+        db=Pipeline(self.path)
+        rows=db.db.execute('SELECT status FROM candidates WHERE source_id=?',(sid,)).fetchall()
+        db.close()
+        self.assertEqual([r['status'] for r in rows],['approve']*9)
+        self.assertIn('bulk_review',self.client.get('/audit').text)

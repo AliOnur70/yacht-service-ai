@@ -33,3 +33,7 @@ The student ran all 31 regression tests on Windows (13.271 seconds, OK) and conf
 ### Input-quality feedback
 
 The student confirmed the accordion worked and then registered a source with label/vendor `a` and content `aaaa`. The offline parser returned nine unknown candidates without invented facts. The prior build nevertheless showed it as an active offer. Added three explicit input modes, direct human-entered capture with no model invocation, narrow repeated-letter/punctuation screening, insufficient-information warning, comparison omission, and authorized source exclusion with reason and preserved evidence. A complete source is not required to register a genuine incomplete quote; the offline parser's inability to extract a fact is not proof the source is invalid. Updated tests and browser verification are pending.
+
+### Bulk-review feedback
+
+Student requested one-click review actions per vendor with individual overrides. Added three source-level controls with explicit confirmation and retained scroll context. Approve all applies only to supported values and preserves existing valid corrections. This reduces clicks, not the responsibility to inspect original evidence. Pending browser retest and regression execution.

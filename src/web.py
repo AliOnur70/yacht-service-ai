@@ -143,6 +143,9 @@ def create_app(path=None):
             elif op=='exclude':
                 sid=val('sid')
                 db.exclude_source(t,rid,sid,val('reason'))
+            elif op=='bulk_review':
+                sid=val('sid')
+                db.bulk_review(t,rid,sid,val('decision'))
             elif op in {'extract','review'}:
                 sid=val('sid')
                 if not any(s['id']==sid for s in db.sources(t,rid)):
@@ -158,7 +161,7 @@ def create_app(path=None):
             elif op=='transition': db.transition(t,rid,val('state'))
             elif op=='brief': db.compose_brief(t,rid)
             else: raise ValueError('Unsupported action')
-            anchor = '#'+cid if op=='review' else '#'+sid if op in {'extract','source','exclude'} else '#briefs' if op in {'brief','transition'} else ''
+            anchor = '#'+cid if op=='review' else '#'+sid if op in {'extract','source','exclude','bulk_review'} else '#briefs' if op in {'brief','transition'} else ''
             return go('/request/'+rid+anchor)
         except PolicyError:
             return page(request,'error',403,error='Action denied. Check account permissions and form authorization.')

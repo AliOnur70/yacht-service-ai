@@ -5,3 +5,5 @@
 .field:target {outline:2px solid #176a83;outline-offset:4px;border-radius:4px}
 
 .input-panel{border:1px solid #dce5ed;border-radius:9px;padding:14px;margin:12px 0;min-width:0}.input-panel legend{font-weight:650;color:#274f6a;padding:0 5px}.input-panel[hidden]{display:none}.exclusion{margin-top:15px;border-top:1px solid #e1e9ef;padding-top:10px}.exclusion summary{color:#79501b}
+
+.bulk-review{background:#f3f7fa;border:1px solid #dce5ed;border-radius:8px;margin:12px 0;padding:12px 14px}.bulk-review h4{margin:0 0 5px;font-size:14px}.bulk-review p{font-size:13px;margin:4px 0 8px}.danger{background:#f8e7e5;color:#8c322a}.danger:hover{background:#f1d6d3;color:#74251e}
