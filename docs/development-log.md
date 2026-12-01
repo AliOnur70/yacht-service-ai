@@ -62,3 +62,10 @@ This log distinguishes proposed work, executed validation and human review. No t
 - Added immutable comparison PDF export (rendered a three-page report from the student's earlier revised JSON using the renderer in a local environment; first page visually inspected, revised price verified in extracted text). The full HTTP route remains to be tested.
 - Added approval rationale linked to saved brief, snapshot-specific exception acknowledgments and history, observed diagnostics by execution mode, sanitized API error guidance and additional mocked security cases. Acknowledgment never clears an underlying flag. Additive schema tables preserve legacy data.
 - Eight additional tests written (50 total expected). Full updated suite and browser retest pending; latest confirmed suite was 31 tests on Windows. Real API evaluation remains outstanding; mock security tests cannot prove real model prompt-injection resistance.
+
+## 2026-12-01 — final operational finishing touches
+
+- Verified previous GitHub Actions run 46729091196 succeeded on Windows and Linux, with regression and offline evaluation steps passing. This confirms the prior 50-test commit, not the new changes.
+- Added persistent responsive sidebar, two additional synthetic scenarios (conflicting prices and untrusted/irrelevant text), read-only system health with API configuration presence and historical live attempt status, and an embedded user guide. No automatic external API probe or provider call is performed.
+- Added explicit-consent request-scoped evidence ZIP for coordinator/approver with original artifacts, review state, run records, historical/current saved briefs, PDF reports and related audit history. No account or session tables or environment secrets exported. Original source text and notes are not automatically redacted; inspect before sharing.
+- Four additional web tests added (54 expected); new CI and browser validation pending. Feature freeze recommended after this change; prioritize regression, live AI tests and final deliverables.

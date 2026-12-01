@@ -3,7 +3,7 @@
 **AI-Assisted Yacht Service Request and Vendor Quote Coordinator**  
 CEN 4010 — Principles of Software Engineering | Fall 2026
 
-> Development status: local web prototype implemented; student completed the offline browser workflow and passed 31 tests on Windows on an earlier build. Final usability, reporting, human governance and diagnostics refinements added; updated 50-test regression suite and real API validation remain pending.
+> Development status: local prototype implemented; the preceding 50-test build passed GitHub Actions on Windows and Linux, including offline evaluation. Final navigation, demonstration, health and evidence export enhancements added. Updated 54-test suite and live API validation pending.
 
 ## Problem and purpose
 
@@ -113,3 +113,9 @@ After checking a source's evidence, a coordinator may explicitly approve all sup
 ### Final review workbench refinements
 
 The workspace includes searchable/filterable requests, sources and audit events, workflow steps, per-source review progress, collapsible vendor sections, source-line links, status notifications and an extraction loading indicator. Saved briefs export JSON and paginated PDF; historical snapshots are preserved. New approvals require a human rationale linked to the current brief. Exception acknowledgments bind to the exact comparison evidence snapshot, remain visible, and invalidate any current saved brief; underlying corrections/revisions/exclusions are necessary to remove the corresponding flag. Diagnostics show observed run counts, timings, failures and unsupported values by execution mode, not accuracy or full workflow latency. No external API calls are required for automated tests. Updated browser checks and 50-test regression execution remain pending.
+
+### Final operational features
+
+The sidebar links Workspace, AI diagnostics, Audit history (authorized roles only), User guide and System health. Choose AC maintenance, generator repair or electrical maintenance in the synthetic scenario selector. Loading a scenario does not call an AI provider. System health reports SQLite quick_check, versions, supported formats, environment key presence without revealing its value, and the last recorded live extraction outcome. It does not make a connectivity probe. Verify live connectivity through a consented synthetic extraction. In a request's Briefs and workflow status section, coordinators and approvers can explicitly authorize a request-scoped evidence ZIP containing original text/PDF artifacts, review and extraction records, exception/approval records, saved comparisons, PDF reports and relevant audit events. No auth tables or environment configuration are exported; source text and human notes may contain sensitive information, so inspect before sharing. This is not a backup. See the built-in user guide for steps.
+
+Previous verified CI: https://github.com/AliOnur70/yacht-service-ai/actions/runs/46729091196 (Windows/Linux success, 50 tests and offline evaluation). Four additional tests cover final operations; execution pending.

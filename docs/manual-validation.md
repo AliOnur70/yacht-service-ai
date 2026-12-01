@@ -41,3 +41,7 @@ Student requested one-click review actions per vendor with individual overrides.
 ### Final enhancement test plan
 
 After updating, rerun the complete suite. In a fresh synthetic request verify progress, bulk review, collapse/filter controls, source-line highlighting, notification and error messages, exception acknowledgment followed by a changed quote, PDF/JSON export, approver rationale, and the diagnostics display. Check both historical and current briefs. Real live API runs must be evaluated separately. The latest full suite has not yet been executed.
+
+### Final operations retest
+
+Confirm the sidebar, three scenarios, built-in guide and health page. With no API key, verify no claim of live connectivity. Export an authorized synthetic request after saving a brief and inspect ZIP contents, original sources, review/audit records and reports. Verify no unrelated requests or account/session tables are included. Compare diagnostics with actual live runs later. Prior 50-test CI passed on Windows and Linux; new 54-test run pending.

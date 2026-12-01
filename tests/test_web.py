@@ -197,3 +197,79 @@ class WebTests(unittest.TestCase):
         html=self.client.get('/request/'+rid).text
         self.assertIn('Exception acknowledged.',html)
         self.assertIn('Acknowledged by',html)
+
+    def test_sidebar_guide_health_and_role_visibility(self):
+        self.login()
+        html=self.client.get('/').text
+        for text in ('class="sidebar"','User guide','System health','AI diagnostics'):
+            self.assertIn(text,html)
+        self.assertEqual(self.client.get('/guide').status_code,200)
+        self.assertIn('Local academic workspace',self.client.get('/guide').text)
+        self.assertEqual(self.client.get('/health').status_code,200)
+        self.post('logout')
+        self.login('viewer')
+        self.assertNotIn('href="/audit"',self.client.get('/').text)
+        self.assertEqual(self.client.get('/health').status_code,200)
+
+    def test_health_key_never_exposed_or_used(self):
+        import os
+        from unittest.mock import patch
+        self.login()
+        with patch.dict(os.environ,{'OPENAI_API_KEY':'test-secret-do-not-display'}):
+            with patch('src.pipeline.OpenAIProvider.extract',side_effect=AssertionError('Unexpected call')):
+                html=self.client.get('/health').text
+        self.assertIn('Configured',html)
+        self.assertIn('Connection not yet verified',html)
+        self.assertNotIn('test-secret-do-not-display',html)
+
+    def test_all_demonstration_scenarios(self):
+        self.login()
+        for key,category in [('ac_maintenance','AC maintenance'),('generator_repair','Generator repair'),('electrical_maintenance','Electrical maintenance')]:
+            response=self.post('demo',scenario=key)
+            self.assertEqual(response.status_code,303)
+            rid=response.headers['location'].split('/')[-1]
+            db=Pipeline(self.path)
+            t=self.client.cookies['ys_session']
+            self.assertEqual(db.request(t,rid)['category'],category)
+            sources=db.sources(t,rid)
+            self.assertEqual(len(sources),3)
+            self.assertTrue(all(not db.runs(t,s['id']) for s in sources))
+            db.close()
+        self.assertEqual(self.post('demo',scenario='../private').status_code,400)
+
+    def test_evidence_export_scope_permissions_and_original_pdf(self):
+        import io
+        import fitz
+        from zipfile import ZipFile
+        from src.pipeline import OfflineProvider
+        self.login()
+        rid=self.demo()
+        unrelated=self.demo()
+        t=self.client.cookies['ys_session']
+        db=Pipeline(self.path)
+        with fitz.open() as doc:
+            doc.new_page().insert_text((72,72),'Price: 100 EUR fixed total')
+            raw=doc.tobytes()
+        sid=db.register_pdf(t,rid,'PDF Vendor','Original PDF',raw,authorized=True)
+        for source in db.sources(t,rid):
+            db.extract(t,source['id'],OfflineProvider())
+            db.bulk_review(t,rid,source['id'],'approve')
+        db.transition(t,rid,'Ready for Decision')
+        bid,_=db.compose_brief(t,rid)
+        db.close()
+        self.assertEqual(self.post('export',rid=rid).status_code,400)
+        response=self.post('export',rid=rid,authorized='yes')
+        self.assertEqual(response.status_code,200)
+        with ZipFile(io.BytesIO(response.content)) as z:
+            manifest=json.loads(z.read('manifest.json'))
+            self.assertEqual(manifest['request_id'],rid)
+            self.assertEqual(manifest['sources'],4)
+            self.assertEqual(z.read('sources/'+sid+'.pdf'),raw)
+            self.assertTrue(z.read('briefs/'+bid+'.pdf').startswith(b'%PDF'))
+            self.assertNotIn(unrelated,z.read('audit.json').decode())
+            self.assertNotIn('password_hash',z.read('audit.json').decode())
+            self.assertIn('evidence_exported',z.read('audit.json').decode())
+            self.assertFalse(any(name.startswith(('users','sessions')) for name in z.namelist()))
+        self.post('logout')
+        self.login('viewer')
+        self.assertEqual(self.post('export',rid=rid,authorized='yes').status_code,403)

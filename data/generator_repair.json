@@ -1,0 +1,25 @@
+{
+  "synthetic": true,
+  "request": {
+    "yacht": "Demo Yacht 02",
+    "category": "Generator repair",
+    "summary": "Diagnose generator starting fault and compare repair scope, price and scheduling."
+  },
+  "quotes": [
+    {
+      "vendor": "Dockside Power (fictional)",
+      "label": "Conflicting email",
+      "content": "Vendor: Dockside Power (fictional)\nScope: diagnose generator starting fault\nPrice: 850 EUR fixed total\nPrice: 1100 EUR fixed total\nDuration: 1 day\nExclusions: replacement starter\nTerms: tax excluded"
+    },
+    {
+      "vendor": "Harbor Generator (fictional)",
+      "label": "Quote B",
+      "content": "Vendor: Harbor Generator (fictional)\nScope: inspect and test generator starter\nPrice: 920 EUR fixed total\nAvailability: December 4\nDuration: 1 day\nExclusions: parts\nTerms: tax included"
+    },
+    {
+      "vendor": "Marine Power (fictional)",
+      "label": "Quote C",
+      "content": "Vendor: Marine Power (fictional)\nScope: inspect generator and electrical connections\nPrice: 1050 EUR fixed total\nAvailability: December 5\nDuration: 2 days\nExclusions: batteries\nTerms: tax included"
+    }
+  ]
+}

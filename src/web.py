@@ -17,6 +17,7 @@ from starlette.datastructures import UploadFile
 from .pipeline import Pipeline, OfflineProvider, OpenAIProvider
 from .store import PolicyError
 from .report import comparison_pdf
+from .operations import SCENARIOS, load_scenario, system_status, evidence_zip
 
 ROOT = Path(__file__).resolve().parent
 TEMPLATES = Environment(loader=FileSystemLoader(ROOT / 'templates'), autoescape=select_autoescape(['html']))
@@ -79,13 +80,17 @@ def create_app(path=None):
         try:
             user=identity(db,request)
             rid=request.path_params.get('rid')
+            if request.url.path=='/guide':
+                return page(request,'guide',user=user)
+            if request.url.path=='/health':
+                return page(request,'health',user=user,health=system_status(db,token(request)))
             if request.url.path=='/diagnostics':
                 return page(request,'diagnostics',user=user,diagnostics=db.diagnostics(token(request)))
             if request.url.path=='/audit':
                 return page(request,'audit',user=user,events=db.audit_history(token(request)))
             if not rid:
                 rows=[dict(r) for r in db.db.execute('SELECT * FROM requests ORDER BY received_at DESC')]
-                return page(request,'home',user=user,requests=rows)
+                return page(request,'home',user=user,requests=rows,scenarios=SCENARIOS)
             req=db.request(token(request),rid)
             sources=db.sources(token(request),rid)
             for s in sources:
@@ -123,10 +128,15 @@ def create_app(path=None):
                 rid=db.create_request(t,val('category'),val('summary'),val('yacht') or None,authorized=val('authorized')=='yes')
             elif op=='demo':
                 db.actor(t,{'coordinator'})
-                data=json.loads((ROOT.parent/'data/ac_maintenance.json').read_text())
+                data=load_scenario(val('scenario') or 'ac_maintenance')
                 rid=db.create_request(t,**data['request'],authorized=True)
                 for q in data['quotes']:
                     db.register_source(t,rid,**q,authorized=True)
+            elif op=='export':
+                if val('authorized')!='yes':
+                    raise ValueError('Confirm that this request is safe to export')
+                raw=evidence_zip(db,t,rid)
+                return Response(raw,media_type='application/zip',headers={'Content-Disposition':'attachment; filename="yacht-evidence-'+rid+'.zip"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
             elif op=='source':
                 db.actor(t,{'coordinator'})
                 kwargs={'revision_of':val('revision') or None,'authorized':val('authorized')=='yes'}
@@ -207,7 +217,7 @@ def create_app(path=None):
         except ValueError as exc: return page(request,'error',404,error=str(exc))
         finally: db.close()
 
-    return Starlette(routes=[Route('/login',login,methods=['GET','POST']),Route('/',screen),Route('/request/{rid}',screen),Route('/audit',screen),Route('/diagnostics',screen),Route('/action/{op}',action,methods=['POST']),Route('/pdf/{id}',download),Route('/brief/{id}',download),Route('/report/{id}',download),Mount('/static',StaticFiles(directory=ROOT/'static'))])
+    return Starlette(routes=[Route('/login',login,methods=['GET','POST']),Route('/',screen),Route('/request/{rid}',screen),Route('/audit',screen),Route('/diagnostics',screen),Route('/guide',screen),Route('/health',screen),Route('/action/{op}',action,methods=['POST']),Route('/pdf/{id}',download),Route('/brief/{id}',download),Route('/report/{id}',download),Mount('/static',StaticFiles(directory=ROOT/'static'))])
 
 
 def main():
