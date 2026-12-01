@@ -1,0 +1,195 @@
+"""Local-first web workbench. Run with python -m src.web."""
+import argparse
+import getpass
+import hmac
+import json
+import os
+import secrets
+from pathlib import Path
+
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+from starlette.applications import Starlette
+from starlette.responses import HTMLResponse, RedirectResponse, Response
+from starlette.routing import Route, Mount
+from starlette.staticfiles import StaticFiles
+from starlette.datastructures import UploadFile
+
+from .pipeline import Pipeline, OfflineProvider, OpenAIProvider
+from .store import PolicyError
+
+ROOT = Path(__file__).resolve().parent
+TEMPLATES = Environment(loader=FileSystemLoader(ROOT / 'templates'), autoescape=select_autoescape(['html']))
+COOKIE = 'ys_session'
+CSRF = 'ys_csrf'
+
+
+def create_app(path=None):
+    path = Path(path or os.environ.get('YACHT_DB', 'instance/yacht.sqlite'))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Pipeline(path).close()
+
+    def page(request, view, status=200, **context):
+        csrf = request.cookies.get(CSRF) or secrets.token_urlsafe(32)
+        response = HTMLResponse(TEMPLATES.get_template('workbench.html').render(
+            view=view, csrf=csrf, **context), status_code=status)
+        response.set_cookie(CSRF, csrf, httponly=True, samesite='strict', max_age=28800)
+        response.headers['Cache-Control'] = 'no-store'
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['X-Frame-Options'] = 'DENY'
+        return response
+
+    def token(request):
+        return request.cookies.get(COOKIE, '')
+
+    def identity(db, request):
+        name = db.actor(token(request))
+        return {'name': name, 'role': db.db.execute('SELECT role FROM users WHERE username=?',(name,)).fetchone()[0]}
+
+    def check_csrf(request, form):
+        expected = request.cookies.get(CSRF, '')
+        actual = form.get('csrf', '')
+        if not expected or not isinstance(actual,str) or not hmac.compare_digest(expected,actual):
+            raise PolicyError('Invalid form token')
+
+    def go(url):
+        return RedirectResponse(url, status_code=303)
+
+    async def login(request):
+        if request.method=='GET':
+            return page(request,'login')
+        db=Pipeline(path)
+        try:
+            form=await request.form()
+            check_csrf(request,form)
+            sid=db.login(str(form.get('username','')),str(form.get('password','')))
+            response=go('/')
+            response.set_cookie(COOKIE,sid,httponly=True,samesite='strict',max_age=28800)
+            response.set_cookie(CSRF,secrets.token_urlsafe(32),httponly=True,samesite='strict',max_age=28800)
+            return response
+        except PolicyError:
+            return page(request,'login',403,error='Sign-in or form validation failed.')
+        finally:
+            db.close()
+
+    async def screen(request):
+        db=Pipeline(path)
+        try:
+            user=identity(db,request)
+            rid=request.path_params.get('rid')
+            if request.url.path=='/audit':
+                return page(request,'audit',user=user,events=db.audit_history(token(request)))
+            if not rid:
+                rows=[dict(r) for r in db.db.execute('SELECT * FROM requests ORDER BY received_at DESC')]
+                return page(request,'home',user=user,requests=rows)
+            req=db.request(token(request),rid)
+            sources=db.sources(token(request),rid)
+            for s in sources:
+                s['candidates']=db.candidates(token(request),s['id'])
+                s['runs']=db.runs(token(request),s['id'])
+            briefs=[dict(r) for r in db.db.execute('SELECT id,current,created_at FROM briefs WHERE request_id=? ORDER BY rowid DESC',(rid,))]
+            return page(request,'request',user=user,req=req,sources=sources,comparison=db.comparison(token(request),rid),briefs=briefs)
+        except PolicyError:
+            return go('/login') if not token(request) else page(request,'error',403,error='Access denied. Sign in with an authorized account.')
+        except ValueError as exc:
+            return page(request,'error',404,error=str(exc))
+        finally:
+            db.close()
+
+    async def action(request):
+        db=Pipeline(path)
+        form=None
+        try:
+            user=identity(db,request)
+            form=await request.form(max_files=1,max_fields=20,max_part_size=150000)
+            try:
+                check_csrf(request,form)
+            except PolicyError:
+                db.deny(user['name'],'csrf','web')
+            t=token(request)
+            op=request.path_params['op']
+            rid=str(form.get('rid',''))
+            def val(key): return str(form.get(key,''))
+            if op=='logout':
+                db.logout(t)
+                response=go('/login'); response.delete_cookie(COOKIE); response.delete_cookie(CSRF)
+                return response
+            if op=='create':
+                rid=db.create_request(t,val('category'),val('summary'),val('yacht') or None,authorized=val('authorized')=='yes')
+            elif op=='demo':
+                db.actor(t,{'coordinator'})
+                data=json.loads((ROOT.parent/'data/ac_maintenance.json').read_text())
+                rid=db.create_request(t,**data['request'],authorized=True)
+                for q in data['quotes']:
+                    db.register_source(t,rid,**q,authorized=True)
+            elif op=='source':
+                db.actor(t,{'coordinator'})
+                kwargs={'revision_of':val('revision') or None,'authorized':val('authorized')=='yes'}
+                upload=form.get('pdf')
+                if isinstance(upload,UploadFile) and upload.filename:
+                    raw=await upload.read(5_000_001)
+                    db.register_pdf(t,rid,val('vendor'),val('label'),raw,**kwargs)
+                else:
+                    db.register_source(t,rid,val('vendor'),val('label'),val('content'),**kwargs)
+            elif op in {'extract','review'}:
+                sid=val('sid')
+                if not any(s['id']==sid for s in db.sources(t,rid)):
+                    raise ValueError('Source is not part of this request')
+                if op=='extract':
+                    if val('mode') not in {'live','offline'}: raise ValueError('Unknown extraction mode')
+                    provider=OpenAIProvider() if val('mode')=='live' else OfflineProvider()
+                    db.extract(t,sid,provider,allow_external=val('external')=='yes')
+                else:
+                    cid=val('cid')
+                    if not any(c['id']==cid for c in db.candidates(t,sid)): raise ValueError('Field is not part of this source')
+                    db.review(t,cid,val('decision'),val('value') or None,val('evidence') or None,int(val('line')) if val('line') else None)
+            elif op=='transition': db.transition(t,rid,val('state'))
+            elif op=='brief': db.compose_brief(t,rid)
+            else: raise ValueError('Unsupported action')
+            return go('/request/'+rid)
+        except PolicyError:
+            return page(request,'error',403,error='Action denied. Check account permissions and form authorization.')
+        except ValueError as exc:
+            return page(request,'error',400,error=str(exc))
+        finally:
+            if form is not None: await form.close()
+            db.close()
+
+    async def download(request):
+        db=Pipeline(path)
+        try:
+            t=token(request); db.actor(t)
+            sid=request.path_params['id']
+            if request.url.path.startswith('/pdf/'):
+                return Response(db.original_pdf(t,sid),media_type='application/pdf',headers={'Content-Disposition':'attachment; filename="source.pdf"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+            row=db.db.execute('SELECT payload FROM briefs WHERE id=?',(sid,)).fetchone()
+            if not row: raise ValueError('Unknown brief')
+            return Response(row['payload'],media_type='application/json',headers={'Content-Disposition':'attachment; filename="comparison.json"','Cache-Control':'no-store'})
+        except PolicyError: return page(request,'error',403,error='Access denied.')
+        except ValueError as exc: return page(request,'error',404,error=str(exc))
+        finally: db.close()
+
+    return Starlette(routes=[Route('/login',login,methods=['GET','POST']),Route('/',screen),Route('/request/{rid}',screen),Route('/audit',screen),Route('/action/{op}',action,methods=['POST']),Route('/pdf/{id}',download),Route('/brief/{id}',download),Mount('/static',StaticFiles(directory=ROOT/'static'))])
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--db',default=os.environ.get('YACHT_DB','instance/yacht.sqlite'))
+    parser.add_argument('--init-user',choices=['coordinator','approver','viewer'])
+    parser.add_argument('--username')
+    parser.add_argument('--port',type=int,default=8000)
+    args=parser.parse_args()
+    if args.init_user:
+        if not args.username: parser.error('--username is required')
+        password=getpass.getpass('New password (at least 12 characters): ')
+        if password!=getpass.getpass('Confirm password: '): parser.error('Passwords do not match')
+        Path(args.db).parent.mkdir(parents=True,exist_ok=True)
+        db=Pipeline(args.db)
+        try: db.bootstrap_user(args.username,password,args.init_user)
+        finally: db.close()
+        print('Local account created.')
+    else:
+        import uvicorn
+        uvicorn.run(create_app(args.db),host='127.0.0.1',port=args.port)
+
+
+if __name__=='__main__': main()

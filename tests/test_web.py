@@ -1,0 +1,92 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from starlette.testclient import TestClient
+from src.pipeline import Pipeline
+from src.web import create_app, CSRF
+
+
+class WebTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.path=Path(self.tmp.name)/'web.db'
+        self.client=TestClient(create_app(self.path))
+        db=Pipeline(self.path)
+        for name,role in [('coord','coordinator'),('viewer','viewer'),('owner','approver')]:
+            db.bootstrap_user(name,'test-only-password',role)
+        db.close()
+
+    def tearDown(self):
+        self.client.close()
+        self.tmp.cleanup()
+
+    def login(self,name='coord'):
+        self.client.get('/login')
+        r=self.client.post('/login',data={'csrf':self.client.cookies[CSRF],'username':name,'password':'test-only-password'},follow_redirects=False)
+        self.assertEqual(r.status_code,303)
+
+    def post(self,op,**data):
+        return self.client.post('/action/'+op,data={'csrf':self.client.cookies[CSRF],**data},follow_redirects=False)
+
+    def demo(self):
+        r=self.post('demo')
+        self.assertEqual(r.status_code,303)
+        return r.headers['location'].split('/')[-1]
+
+    def test_login_and_logout(self):
+        self.assertEqual(self.client.get('/',follow_redirects=False).headers['location'],'/login')
+        self.login()
+        self.assertIn('Workspace',self.client.get('/').text)
+        self.assertEqual(self.post('logout').status_code,303)
+        self.assertEqual(self.client.get('/',follow_redirects=False).status_code,303)
+
+    def test_csrf_and_viewer_policy(self):
+        self.login('viewer')
+        self.assertEqual(self.client.post('/action/demo',data={}).status_code,403)
+        self.assertEqual(self.post('demo').status_code,403)
+        self.assertEqual(self.client.get('/audit').status_code,403)
+
+    def test_end_to_end_web_review(self):
+        self.login(); rid=self.demo()
+        self.assertIn('Harbor Climate',self.client.get('/request/'+rid).text)
+        db=Pipeline(self.path)
+        ids=[s[0] for s in db.db.execute('SELECT id FROM sources WHERE request_id=?',(rid,))]
+        db.close()
+        for sid in ids:
+            self.assertEqual(self.post('extract',rid=rid,sid=sid,mode='offline').status_code,303)
+            db=Pipeline(self.path)
+            candidates=db.db.execute('SELECT id,proposed FROM candidates WHERE source_id=?',(sid,)).fetchall(); db.close()
+            for c in candidates:
+                self.assertEqual(self.post('review',rid=rid,sid=sid,cid=c['id'],decision='approve' if c['proposed'] else 'open').status_code,303)
+        self.assertEqual(self.post('transition',rid=rid,state='Ready for Decision').status_code,303)
+        self.assertEqual(self.post('brief',rid=rid).status_code,303)
+        db=Pipeline(self.path); bid=db.db.execute('SELECT id FROM briefs WHERE current=1').fetchone()[0]; db.close()
+        report=self.client.get('/brief/'+bid).json()
+        self.assertEqual([o['fields']['price']['value'] for o in report['offers']],['1250','95','1100'])
+        self.assertIn('source line',self.client.get('/request/'+rid).text)
+        self.assertEqual(self.post('transition',rid=rid,state='Approved').status_code,403)
+        self.post('logout'); self.login('owner')
+        self.assertEqual(self.post('transition',rid=rid,state='Approved').status_code,303)
+        self.assertIn('Approved',self.client.get('/request/'+rid).text)
+
+    def test_html_escaping_and_live_consent(self):
+        self.login(); rid=self.demo()
+        db=Pipeline(self.path); sid=db.db.execute('SELECT id FROM sources LIMIT 1').fetchone()[0]; db.close()
+        self.assertEqual(self.post('extract',rid=rid,sid=sid,mode='live').status_code,403)
+        self.assertEqual(self.post('source',rid=rid,vendor='<script>alert(1)</script>',label='X',content='Price: 10 EUR',authorized='yes').status_code,303)
+        html=self.client.get('/request/'+rid).text
+        self.assertNotIn('<script>alert(1)</script>',html)
+        self.assertIn('&lt;script&gt;',html)
+
+    def test_pdf_upload_and_download(self):
+        import fitz
+        self.login(); rid=self.demo()
+        with fitz.open() as doc:
+            doc.new_page().insert_text((72,72),'Price: 100 EUR fixed total'); raw=doc.tobytes()
+        r=self.client.post('/action/source',data={'csrf':self.client.cookies[CSRF],'rid':rid,'vendor':'PDF Vendor','label':'PDF quote','authorized':'yes'},files={'pdf':('quote.pdf',raw,'application/pdf')},follow_redirects=False)
+        self.assertEqual(r.status_code,303)
+        db=Pipeline(self.path); sid=db.db.execute("SELECT id FROM sources WHERE kind='pdf'").fetchone()[0]; db.close()
+        self.assertEqual(self.client.get('/pdf/'+sid).content,raw)
+        self.post('logout')
+        self.assertEqual(self.client.get('/pdf/'+sid).status_code,403)
