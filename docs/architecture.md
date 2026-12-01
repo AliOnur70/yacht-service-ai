@@ -1,0 +1,47 @@
+# Solution architecture — proposed v1.0
+
+## Rationale
+
+Document Intelligence is the primary canonical pattern because evidence originates in heterogeneous documents and messages and must be transformed into a reviewed comparison. A small Case and Workflow Intelligence state layer tracks status and next action. A generic chatbot lacks reliable record boundaries and review history. A manual-only tracker leaves the repeated-reading problem largely unresolved.
+
+See [architecture source](../diagrams/architecture.mmd). This is the planned design, not an as-built claim.
+
+## Components
+
+| Component | Responsibility | Proposed implementation |
+| --- | --- | --- |
+| Intake and source registry | Accept authorized text/PDF sources, preserve IDs, hashes, metadata and revision links. | Flask routes and source service |
+| Source store | Preserve original bytes/text and page locations. | SQLite |
+| GenAI extraction | Request structured candidates from approved model; check source evidence; mark unknowns. | Provider adapter and extraction service |
+| Fact and request state store | Separate original candidates, review decisions, current offer fields and history. | SQLite and workflow service |
+| Exception rules | Detect missing fields, duplicates, explicit conflicts and differences in scope/price basis. | Deterministic validation functions |
+| Human review workbench | Display source and candidate together, record review action and supported corrections. | Flask templates and review service |
+| Brief composer | Present reviewed values and open questions, never select or rank a winning vendor. | Deterministic template from reviewed state |
+| Audit/version and policy | Enforce access, input authorization, allowed transitions and provenance; record significant events. | Session authentication, service checks, audit tables |
+
+## Data structures
+
+- ServiceRequest: ID, synthetic yacht label, category, summary, source context, status and next action.
+- SourceArtifact: ID, request, provider, type, original content, hash, received date, revision link and extraction status.
+- VendorOffer: ID, request, vendor and active source/version.
+- CandidateField: ID, offer, field, proposed value, evidence excerpt/location, review status.
+- ExceptionFlag: ID, affected field/offer/source, condition, severity and status.
+- ReviewDecision: ID, actor, action, old and new values, note and timestamp.
+- ComparisonBrief: ID, included offers, reviewed values, unresolved items, timestamp and validity.
+- AuditEvent: ID, actor, action, entity, old/new state, time and configuration version.
+
+## Workflow and controls
+
+Open → Collecting Quotes → Review Needed → Ready for Decision → Approved → Closed. A revision or new material evidence reopens affected review and invalidates the current comparison. Invalid transitions are rejected. Approved is a record of an authorized person's explicit decision, not a decision taken by the AI. Closure rules will be verified in implementation.
+
+The model only receives authorized document content and task context. Treat documents as untrusted data, not instructions. Model output is schema-validated; evidence references must resolve to original source text, and exact value/evidence consistency is checked where practical. A reviewer is required even for successfully validated candidates. Unsupported values are unknown or flagged. Corrections require cited supporting text. No credentials enter prompts or logs.
+
+A deterministic brief composer is selected instead of a second generative call to minimize hallucinations and ensure approved values and unresolved items appear consistently. This is a proposed adaptation of the canonical report service; AI is integrated in extraction, where it has clear value. A live API adapter and a separately labeled offline test adapter will share the same validation pipeline.
+
+## Validation plan
+
+Unit tests for data, normalization, source evidence, policy, transitions and review; integration tests for storage and authenticated web routes; end-to-end scenarios with normal and deliberately incomplete/conflicting/duplicate/revised documents. A traceability matrix will link requirements to actual tests and results. Human usability and live API evidence must be collected separately; passing fixture tests alone does not demonstrate live extraction quality.
+
+## Deployment boundary
+
+Local-first academic prototype with synthetic data, no real-world integration. Environment variables hold credentials, local runtime files remain ignored, and the public repository contains only synthetic fixtures. Deployment is optional; reliable local instructions and demo evidence are required.

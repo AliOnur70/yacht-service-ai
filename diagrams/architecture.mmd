@@ -1,0 +1,27 @@
+flowchart LR
+    S["Request + vendor quotes"] --> I["Intake / source registry"]
+    subgraph P["Bounded Document Intelligence pipeline"]
+        I --> D[("Original source store")]
+        D --> E["GenAI candidate extraction"]
+        E --> F[("Fact + request state store")]
+        F --> X["Comparison / exception rules"]
+        X --> H["Human review workbench"]
+        D --> H
+        H -->|Review / correction| F
+        F --> B["Reviewed comparison brief"]
+        C["Access / policy / audit / version controls"]
+        C -.-> I
+        C -.-> E
+        C -.-> F
+        C -.-> H
+        C -.-> B
+    end
+    B --> A["Authorized human decision"]
+    classDef source fill:#e8f0f7,stroke:#52728e,color:#14283c
+    classDef ai fill:#f1e9fc,stroke:#7651a8,color:#302049
+    classDef human fill:#e7f5ef,stroke:#278067,color:#133d31
+    classDef control fill:#fff4e0,stroke:#a46b20,color:#54380f
+    class S,I,D,F,X,B source
+    class E ai
+    class H,A human
+    class C control

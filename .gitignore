@@ -1,0 +1,27 @@
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Local data
+instance/
+*.sqlite
+*.sqlite3
+*.db
+uploads/
+runtime/
+.DS_Store
+.vscode/
+.idea/
