@@ -213,3 +213,85 @@ class PipelineTests(unittest.TestCase):
         comparison=self.db.comparison(owner,self.rid)
         self.assertEqual(comparison['next_action'],'No further action')
         self.assertFalse(comparison['human_decision_required'])
+
+    def test_structured_manual_capture_is_grounded_and_not_ai(self):
+        sid=self.db.register_manual(self.token,self.rid,'Manual Vendor','Phone quote',
+            {'scope':'Service two units','price':'1250.00','currency':'eur','price_basis':'fixed total'},
+            authorized=True)
+        source=self.db.sources(self.token,self.rid)[0]
+        self.assertEqual(source['kind'],'manual')
+        self.assertIn('Human-entered quote record',source['content'])
+        self.assertEqual(self.db.runs(self.token,sid),[])
+        rows={c['field']:c for c in self.db.candidates(self.token,sid)}
+        self.assertEqual(len(rows),9)
+        self.assertEqual(rows['price']['proposed'],'1250.00')
+        self.assertEqual(rows['currency']['proposed'],'EUR')
+        self.assertIsNone(rows['availability']['proposed'])
+        self.assertTrue(all(c['status']=='pending' for c in rows.values()))
+        for c in rows.values():
+            if c['proposed'] is not None:
+                self.assertIn(c['proposed'],source['content'].splitlines()[c['line']-1])
+        self.assertIsNone(self.db.comparison(self.token,self.rid)['offers'][0]['fields']['price']['value'])
+        self.review(sid)
+        self.assertEqual(self.db.comparison(self.token,self.rid)['offers'][0]['fields']['price']['value'],'1250.00')
+        self.assertTrue(any(a['action']=='manual_capture' for a in self.db.audit_history(self.token)))
+
+    def test_bad_manual_input_and_missing_authorization(self):
+        for values in ({},{'price':'-12'},{'price':'abc'},{'scope':'aaaa'},{'scope':'Service','currency':'EURO'}):
+            with self.assertRaises(ValueError):
+                self.db.register_manual(self.token,self.rid,'Vendor','Manual',values,authorized=True)
+        with self.assertRaises(PolicyError):
+            self.db.register_manual(self.token,self.rid,'Vendor','Manual',{'scope':'Inspect AC'})
+        self.assertEqual(self.db.sources(self.token,self.rid),[])
+
+    def test_random_text_is_quarantined_without_model_call(self):
+        sid=self.db.register_source(self.token,self.rid,'a','a','aaaa',authorized=True)
+        self.assertTrue(any(f['type']=='insufficient_quote' for f in self.db.comparison(self.token,self.rid)['flags']))
+        raw={f:dict(UNKNOWN) for f in FIELDS}
+        provider,client=self.mock_live(raw)
+        self.db.extract(self.token,sid,provider,allow_external=True)
+        client.responses.create.assert_not_called()
+        self.assertEqual(self.db.runs(self.token,sid)[0]['status'],'insufficient')
+        self.assertEqual(self.db.runs(self.token,sid)[0]['mode'],'validation')
+        self.assertTrue(all(c['proposed'] is None for c in self.db.candidates(self.token,sid)))
+        self.assertEqual(self.db.comparison(self.token,self.rid)['offers'],[])
+        self.db.exclude_source(self.token,self.rid,sid,'Not a vendor quotation')
+        self.assertEqual(self.db.sources(self.token,self.rid)[0]['content'],'aaaa')
+        self.assertEqual(self.db.sources(self.token,self.rid)[0]['active'],0)
+        self.assertTrue(any(f['type']=='excluded_source' for f in self.db.comparison(self.token,self.rid)['flags']))
+        self.assertEqual(len(self.db.candidates(self.token,sid)),9)
+
+    def test_incomplete_legitimate_quote_remains_for_review(self):
+        sid=self.db.register_source(self.token,self.rid,'Vendor','Partial','Scope: inspect AC units',authorized=True)
+        self.db.extract(self.token,sid,self.offline)
+        data=self.db.comparison(self.token,self.rid)
+        self.assertEqual(len(data['offers']),1)
+        self.assertFalse(any(f['type']=='insufficient_quote' for f in data['flags']))
+        self.assertTrue(any(f['type']=='missing' and f['field']=='price' for f in data['flags']))
+
+    def test_exclusion_invalidates_brief_and_requires_coordinator(self):
+        ids=self.prepare()
+        bid,_=self.db.compose_brief(self.token,self.rid)
+        self.db.bootstrap_user('owner','test-only-password','approver')
+        owner=self.db.login('owner','test-only-password')
+        with self.assertRaises(PolicyError):
+            self.db.exclude_source(owner,self.rid,ids[0],'Withdrawn')
+        with self.assertRaises(ValueError):
+            self.db.exclude_source(self.token,self.rid,ids[0],'')
+        self.db.exclude_source(self.token,self.rid,ids[0],'Withdrawn')
+        self.assertEqual(self.db.request(self.token,self.rid)['status'],'Review Needed')
+        self.assertEqual(self.db.db.execute('SELECT current FROM briefs WHERE id=?',(bid,)).fetchone()[0],0)
+        self.assertEqual(len(self.db.comparison(self.token,self.rid)['offers']),2)
+        self.assertEqual(len(self.db.candidates(self.token,ids[0])),9)
+        self.assertTrue(any(a['action']=='source_excluded' for a in self.db.audit_history(self.token)))
+
+    def test_insufficient_source_blocks_readiness_until_excluded(self):
+        self.prepare()
+        sid=self.db.register_source(self.token,self.rid,'Random','Junk','aaaa',authorized=True)
+        self.db.extract(self.token,sid,self.offline)
+        self.review(sid)
+        with self.assertRaises(ValueError):
+            self.db.transition(self.token,self.rid,'Ready for Decision')
+        self.db.exclude_source(self.token,self.rid,sid,'No quote details')
+        self.db.transition(self.token,self.rid,'Ready for Decision')
+        self.assertEqual(self.db.request(self.token,self.rid)['status'],'Ready for Decision')

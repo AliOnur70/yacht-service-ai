@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS sources(id TEXT PRIMARY KEY, request_id TEXT NOT NULL
     vendor TEXT NOT NULL, label TEXT NOT NULL, received_at TEXT NOT NULL, content TEXT NOT NULL,
     sha256 TEXT NOT NULL, kind TEXT NOT NULL, revision_of TEXT REFERENCES sources,
     duplicate_of TEXT REFERENCES sources, active INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS source_exclusions(source_id TEXT PRIMARY KEY REFERENCES sources, actor TEXT NOT NULL REFERENCES users, reason TEXT NOT NULL, excluded_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS pdf_originals(source_id TEXT PRIMARY KEY REFERENCES sources, original BLOB NOT NULL, pages INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS briefs(id TEXT PRIMARY KEY, request_id TEXT NOT NULL REFERENCES requests, payload TEXT NOT NULL, current INTEGER NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS candidates(id TEXT PRIMARY KEY, source_id TEXT NOT NULL REFERENCES sources,
@@ -131,7 +132,7 @@ class Store:
         self.db.execute('UPDATE requests SET status=? WHERE id=?',(new,rid))
         self.audit(actor,'status_changed',rid,old,new)
 
-    def register_source(self, token, rid, vendor, label, content, revision_of=None, authorized=False, pdf_bytes=None, pages=None):
+    def register_source(self, token, rid, vendor, label, content, revision_of=None, authorized=False, pdf_bytes=None, pages=None, manual_values=None):
         actor = self.actor(token, {'coordinator'})
         if authorized is not True:
             self.deny(actor,'unauthorized_input',rid)
@@ -140,6 +141,19 @@ class Store:
             self.deny(actor,'source_after_decision',rid)
         if not vendor.strip() or not label.strip() or not content.strip() or len(content)>100000:
             raise ValueError('Vendor, label and bounded source text required')
+        if manual_values is not None and (pdf_bytes is not None or set(manual_values)!=FIELDS):
+            raise ValueError('Invalid manual source fields')
+        if len(vendor)>200 or len(label)>200:
+            raise ValueError('Vendor and source labels must not exceed 200 characters')
+        if manual_values is not None:
+            for field,item in manual_values.items():
+                if item is None:
+                    continue
+                value,evidence,line=item
+                lines=content.splitlines()
+                if not value or not evidence or type(line) is not int or not 1<=line<=len(lines) or evidence!=lines[line-1] or value not in evidence:
+                    raise ValueError('Manual field lacks supporting capture record')
+        kind='manual' if manual_values is not None else 'pdf' if pdf_bytes is not None else 'text'
         vendor = vendor.strip()
         old = self.db.execute('SELECT * FROM sources WHERE id=?',(revision_of,)).fetchone() if revision_of else None
         if revision_of and (not old or old['request_id']!=rid or old['vendor']!=vendor or not old['active']):
@@ -156,10 +170,10 @@ class Store:
         sid = 'SRC-'+uuid4().hex[:12]
         with self.db:
             self.db.execute('INSERT INTO sources VALUES(?,?,?,?,?,?,?,?,?,?,?)',
-                            (sid,rid,vendor,label,now(),content,hashed,'pdf' if pdf_bytes is not None else 'text',revision_of,duplicate['id'] if is_duplicate else None,int(not is_duplicate)))
+                            (sid,rid,vendor,label,now(),content,hashed,kind,revision_of,duplicate['id'] if is_duplicate else None,int(not is_duplicate)))
             if pdf_bytes is not None:
                 self.db.execute('INSERT INTO pdf_originals VALUES(?,?,?)',(sid,pdf_bytes,pages))
-            self.audit(actor,'source_registered',sid,new={'request':rid,'vendor':vendor,'revision_of':revision_of,'duplicate':is_duplicate,'sha256':hashed})
+            self.audit(actor,'source_registered',sid,new={'request':rid,'vendor':vendor,'revision_of':revision_of,'duplicate':is_duplicate,'sha256':hashed,'kind':kind})
             if old and not is_duplicate:
                 self.db.execute('UPDATE sources SET active=0 WHERE id=?',(revision_of,))
                 self.audit(actor,'source_superseded',revision_of,{'active':True},{'active':False,'replacement':sid})
@@ -172,11 +186,45 @@ class Store:
                     self._status(actor,rid,state,'Collecting Quotes')
                 elif state=='Ready for Decision':
                     self._status(actor,rid,state,'Review Needed')
+                if manual_values is not None:
+                    for field,item in sorted(manual_values.items()):
+                        value,evidence,line=item if item is not None else (None,None,None)
+                        cid='FLD-'+uuid4().hex[:12]
+                        self.db.execute('INSERT INTO candidates VALUES(?,?,?,?,?,?,?,?,?,?)',
+                                        (cid,sid,field,value,evidence,line,'pending',None,None,None))
+                        self.audit(actor,'candidate_added',cid,new={'source':sid,'field':field,'value':value,'origin':'manual'})
+                    self.audit(actor,'manual_capture',sid,new={'fields':len(manual_values),'format':'manual-v1','review_required':True})
+                    state=self.db.execute('SELECT status FROM requests WHERE id=?',(rid,)).fetchone()[0]
+                    if state=='Collecting Quotes':
+                        self._status(actor,rid,state,'Review Needed')
         return sid
 
     def sources(self, token, rid):
         self.request(token,rid)
-        return [dict(r) for r in self.db.execute('SELECT * FROM sources WHERE request_id=? ORDER BY rowid',(rid,))]
+        return [dict(r) for r in self.db.execute(
+            'SELECT s.*,e.reason AS exclusion_reason,e.actor AS excluded_by,e.excluded_at FROM sources s LEFT JOIN source_exclusions e ON s.id=e.source_id WHERE s.request_id=? ORDER BY s.rowid',(rid,))]
+
+    def exclude_source(self,token,rid,sid,reason):
+        """Retain the original and candidate history; remove the offer from active review."""
+        actor=self.actor(token,{'coordinator'})
+        req=self.request(token,rid)
+        if req['status'] in {'Approved','Closed'}:
+            self.deny(actor,'exclude_after_decision',rid)
+        src=self.db.execute('SELECT * FROM sources WHERE id=? AND request_id=? AND active=1',(sid,rid)).fetchone()
+        if not src:
+            raise ValueError('An active source in this request is required')
+        reason=reason.strip()
+        if not reason or len(reason)>500:
+            raise ValueError('An exclusion reason of 1 to 500 characters is required')
+        with self.db:
+            self.db.execute('INSERT INTO source_exclusions VALUES(?,?,?,?)',(sid,actor,reason,now()))
+            self.db.execute('UPDATE sources SET active=0 WHERE id=?',(sid,))
+            self.audit(actor,'source_excluded',sid,{'active':True},{'active':False,'reason':reason,'request':rid})
+            for brief in self.db.execute('SELECT id FROM briefs WHERE request_id=? AND current=1',(rid,)).fetchall():
+                self.db.execute('UPDATE briefs SET current=0 WHERE id=?',(brief['id'],))
+                self.audit(actor,'brief_invalidated',brief['id'],True,False)
+            if req['status']=='Ready for Decision':
+                self._status(actor,rid,'Ready for Decision','Review Needed')
 
     def add_candidate(self, token, sid, field, value, evidence=None, line=None):
         """Internal extraction boundary. Only literal source-supported candidates enter review."""

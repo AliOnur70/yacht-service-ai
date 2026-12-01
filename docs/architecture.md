@@ -49,3 +49,7 @@ The proposed Flask layer was replaced by Starlette, Jinja2 and Uvicorn because F
 ## Deployment boundary
 
 Local-first academic prototype with synthetic data, no real-world integration. Environment variables hold credentials, local runtime files remain ignored, and the public repository contains only synthetic fixtures. Deployment is optional; reliable local instructions and demo evidence are required.
+
+## Input-quality refinement
+
+The source registry now has three input paths: original text, original text-based PDF and an explicitly human-entered structured capture. The last path creates pending candidates from literal field lines in a human capture record, bypassing the model without bypassing review. Narrow noise screening avoids sending obvious garbage to a model. Insufficient extracted facts cause a warning and omission from comparison until correction or explicit audited exclusion; the readiness gate blocks insufficient active sources. An additive source_exclusions table records actor, time and reason; the inactive original and its candidates remain in the registry. This is a bounded heuristic, not a semantic validator or guarantee of factual correctness.

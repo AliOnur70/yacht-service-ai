@@ -110,3 +110,25 @@ class WebTests(unittest.TestCase):
         self.assertIn('Approved',html)
         self.assertIn('/static/review.js',html)
         self.assertEqual(self.client.get('/static/review.js').status_code,200)
+
+    def test_input_modes_and_audited_exclusion(self):
+        self.login()
+        rid=self.demo()
+        html=self.client.get('/request/'+rid).text
+        for mode in ['text','pdf','manual']:
+            self.assertIn('data-input-mode="'+mode+'"',html)
+        self.assertEqual(self.post('source',rid=rid,vendor='Manual',label='Phone',
+            input_mode='manual',manual_scope='Inspect two units',manual_price='99',
+            manual_currency='EUR',manual_price_basis='/hour',authorized='yes').status_code,303)
+        self.assertEqual(self.post('source',rid=rid,vendor='Mixed',label='Mixed',
+            input_mode='manual',manual_scope='Inspect two units',content='Text too',authorized='yes').status_code,400)
+        db=Pipeline(self.path)
+        sid=db.db.execute("SELECT id FROM sources WHERE kind='manual'").fetchone()[0]
+        db.close()
+        self.assertIn('Human-entered record',self.client.get('/request/'+rid).text)
+        response=self.post('exclude',rid=rid,sid=sid,reason='Incorrect source')
+        self.assertEqual(response.status_code,303)
+        self.assertEqual(response.headers['location'],'/request/'+rid+'#'+sid)
+        html=self.client.get('/request/'+rid).text
+        self.assertIn('Original evidence retained',html)
+        self.assertIn('source_excluded',self.client.get('/audit').text)

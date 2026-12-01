@@ -29,3 +29,7 @@ The refinements do not require a database schema migration and do not rewrite hi
 ### Follow-up browser test
 
 The student ran all 31 regression tests on Windows (13.271 seconds, OK) and confirmed the scrolling fix worked. The student requested that opening another candidate automatically close the previous one. Candidate details now share a native HTML accordion group across the request page; original source evidence and nested correction panels are not grouped. The existing review redirect and scroll restoration remain unchanged. The existing web regression test now checks the accordion markup for all nine candidate fields. This follow-up commit requires a fresh regression run and browser verification of mutual exclusion.
+
+### Input-quality feedback
+
+The student confirmed the accordion worked and then registered a source with label/vendor `a` and content `aaaa`. The offline parser returned nine unknown candidates without invented facts. The prior build nevertheless showed it as an active offer. Added three explicit input modes, direct human-entered capture with no model invocation, narrow repeated-letter/punctuation screening, insufficient-information warning, comparison omission, and authorized source exclusion with reason and preserved evidence. A complete source is not required to register a genuine incomplete quote; the offline parser's inability to extract a fact is not proof the source is invalid. Updated tests and browser verification are pending.

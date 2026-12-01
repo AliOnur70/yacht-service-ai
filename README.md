@@ -3,7 +3,7 @@
 **AI-Assisted Yacht Service Request and Vendor Quote Coordinator**  
 CEN 4010 — Principles of Software Engineering | Fall 2026
 
-> Development status: local web prototype implemented; student completed the offline browser workflow and passed 31 tests on Windows (13.271 seconds) on the initial usability refinement. Scroll restoration confirmed in the browser. Follow-up accordion refinement added; updated regression and browser verification pending. Live API validation and final documentation remain pending.
+> Development status: local web prototype implemented; student completed the offline browser workflow, passed 31 tests on Windows (13.271 seconds) on the initial usability refinement, and confirmed scroll/accordion behavior. Hybrid input and source-quality refinements added; updated 38-test regression suite and live API validation remain pending.
 
 ## Problem and purpose
 
@@ -97,3 +97,11 @@ The local web application is runnable; it is not a production deployment. Previo
 Use synthetic or explicitly permitted inputs only. Do not commit API keys, real quotes, personal data, or local databases. The AI cannot approve spending, select a vendor, or send commitments. Development assistance, limitations, and validation will be documented as the project progresses.
 
 Manual Windows workflow evidence and user feedback: [manual validation](docs/manual-validation.md). The current build adds review-context restoration, readable statuses and revised exception wording without changing the database schema. Historical test logs describe the earlier builds; rerun the full suite on the current commit.
+
+### Vendor response input methods
+
+- **Paste quote text:** preserve original text and extract candidates in offline or live mode.
+- **Upload PDF:** preserve original text-based PDF bytes and extract candidates.
+- **Structured manual entry:** create a clearly identified human-entered capture record (whitespace normalized; currency uppercased). No model call; candidates still require explicit review. Leave unknown fields blank.
+
+A narrow noise heuristic catches punctuation-only and repeated-letter text; it cannot reliably classify arbitrary meaningless prose. If extraction yields no useful quote facts, the source is flagged and omitted from comparison, and readiness is blocked until it is resolved or excluded. A coordinator can exclude any unsuitable active source with a reason before final approval; the audit, source and review history remain. New source exclusions use an additive database table created on startup. Original saved briefs are retained; changed active sources invalidate current briefs. The latest rule version is comparison-v3. See [manual validation](docs/manual-validation.md).

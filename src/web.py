@@ -125,11 +125,24 @@ def create_app(path=None):
                 db.actor(t,{'coordinator'})
                 kwargs={'revision_of':val('revision') or None,'authorized':val('authorized')=='yes'}
                 upload=form.get('pdf')
-                if isinstance(upload,UploadFile) and upload.filename:
+                has_pdf=isinstance(upload,UploadFile) and bool(upload.filename)
+                mode=val('input_mode') or ('pdf' if has_pdf else 'text')
+                manual={f:val('manual_'+f) for f in ('scope','price','currency','price_basis','availability','duration','exclusions','terms')}
+                if mode not in {'text','pdf','manual'}:
+                    raise ValueError('Choose a supported input method')
+                if (mode!='text' and val('content').strip()) or (mode!='pdf' and has_pdf) or (mode!='manual' and any(v.strip() for v in manual.values())):
+                    raise ValueError('Submit only one input method at a time')
+                if mode=='pdf':
+                    if not has_pdf: raise ValueError('Choose a text-based PDF')
                     raw=await upload.read(5_000_001)
-                    db.register_pdf(t,rid,val('vendor'),val('label'),raw,**kwargs)
+                    sid=db.register_pdf(t,rid,val('vendor'),val('label'),raw,**kwargs)
+                elif mode=='manual':
+                    sid=db.register_manual(t,rid,val('vendor'),val('label'),manual,**kwargs)
                 else:
-                    db.register_source(t,rid,val('vendor'),val('label'),val('content'),**kwargs)
+                    sid=db.register_source(t,rid,val('vendor'),val('label'),val('content'),**kwargs)
+            elif op=='exclude':
+                sid=val('sid')
+                db.exclude_source(t,rid,sid,val('reason'))
             elif op in {'extract','review'}:
                 sid=val('sid')
                 if not any(s['id']==sid for s in db.sources(t,rid)):
@@ -145,7 +158,7 @@ def create_app(path=None):
             elif op=='transition': db.transition(t,rid,val('state'))
             elif op=='brief': db.compose_brief(t,rid)
             else: raise ValueError('Unsupported action')
-            anchor = '#'+cid if op=='review' else '#'+sid if op=='extract' else '#briefs' if op in {'brief','transition'} else ''
+            anchor = '#'+cid if op=='review' else '#'+sid if op in {'extract','source','exclude'} else '#briefs' if op in {'brief','transition'} else ''
             return go('/request/'+rid+anchor)
         except PolicyError:
             return page(request,'error',403,error='Action denied. Check account permissions and form authorization.')

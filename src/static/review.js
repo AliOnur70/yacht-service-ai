@@ -36,3 +36,19 @@
     if (document.readyState === 'complete') restore();
     else window.addEventListener('load', restore, {once:true});
 })();
+
+/* Progressive enhancement: retain three usable modes without mixing input fields. */
+(() => {
+    const mode=document.getElementById('input-method');
+    if (!mode) return;
+    const panels=document.querySelectorAll('[data-input-mode]');
+    const sync=() => {
+        for (const panel of panels) {
+            const active=panel.dataset.inputMode===mode.value;
+            panel.hidden=!active;
+            panel.disabled=!active;
+        }
+    };
+    mode.addEventListener('change',sync);
+    sync();
+})();

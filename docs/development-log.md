@@ -43,3 +43,10 @@ This log distinguishes proposed work, executed validation and human review. No t
 
 - Student confirmed all 31 tests passed on Windows (13.271 seconds) and the browser no longer jumped to the top on review.
 - Follow-up feedback: opening Scope should close an already expanded Price field. Added a shared native HTML details group for candidate fields, preserving source panels and scroll restoration. Extended the existing web test to check grouping markup; updated test execution and browser verification pending.
+
+## 2026-12-01 — hybrid input and source quality
+
+- Student confirmed accordion behavior and performed a negative test using random source text. All nine fields were unknown; the old UI treated the artifact as an active vendor offer despite no useful quote facts.
+- Added explicit text/PDF/manual modes. Manual capture is a normalized, human-entered source record with nine pending candidates and manual provenance; it does not invoke a model or claim to be an original vendor document. Numeric amount, three-letter currency format, allowed price basis and substantive information checks apply to manual inputs.
+- Added narrow deterministic noise screening (punctuation-only or repeated letters), insufficient-information flags and omission from comparison. A coordinator may inspect, correct where supported, or exclude with a required reason. Exclusion preserves original bytes/text and candidate history, invalidates current briefs and reopens review if necessary. The database gains an additive source_exclusions table; historical briefs are unchanged. Rule version comparison-v3.
+- Added seven regression tests (38 total expected), pending execution. Accordion behavior confirmed by student; no new automated execution result claimed. Real API validation remains pending.
