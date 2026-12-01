@@ -17,3 +17,11 @@ This log distinguishes proposed work, executed validation and human review. No t
 - Added fictional AC-maintenance data and 11 automated backend tests. Executed the suite twice; after adding explicit reviewed evidence and line columns, the final run passed all 11 tests in 2.474 seconds. The published code, tests, fixture and execution log were checked against local Git blob hashes.
 - Limitations: manual candidate input for tests, no live API, no original PDF byte storage yet, no completed comparison or web UI. Explicit unresolved fields can currently satisfy the readiness gate; tighten this before final delivery. See backend-validation.md for other outstanding checks.
 - AI assistance: ChatGPT generated the implementation and tests and revised the evidence storage design. Student review of the code and project behavior remains pending.
+
+## 2026-12-01 — document intelligence slice
+
+- Added structured OpenAI Responses API extraction (GPT-4.1 mini), with an explicit external-processing authorization gate, deterministic offline parser, strict field schema, source-line checks, and model/prompt/run logging. Live adapter exercised using mocks; no actual external model response or accuracy claim.
+- Added text-based PDF parsing and original byte retention, comparison rules, versioned briefs, and revised-quote invalidation. Rejected image-only and unreadable PDFs are logged and not registered. No OCR in this bounded prototype.
+- Strengthened readiness: at least two active offers must have reviewed scope, price, currency and price basis, and every expected field must receive explicit review disposition. Pipeline approval also requires a current brief and an authorized human approver.
+- Executed 23 automated tests (4.005 seconds), including 12 new pipeline tests, and 12/12 selected offline exact-match checks. Code and evidence blob hashes were checked against local files before committing. Tests with simulated reviewers and mocked responses are explicitly distinguished from actual human usability and live AI evidence.
+- Remaining: Flask interface, real API test, broader semantic/conflict handling, exception disposition workflow, concurrency and web security checks, performance and usability validation, final documentation and license. Student review pending.

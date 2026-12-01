@@ -3,7 +3,7 @@
 **AI-Assisted Yacht Service Request and Vendor Quote Coordinator**  
 CEN 4010 — Principles of Software Engineering | Fall 2026
 
-> Development status: backend foundation implemented; 11 automated backend tests passed. Live AI extraction, PDF handling, comparison output and the web interface are pending.
+> Development status: backend and document intelligence pipeline implemented; 23 automated tests and 12 selected offline extraction checks passed. The web interface and genuine live API validation remain pending.
 
 ## Problem and purpose
 
@@ -41,15 +41,21 @@ One fictional AC-maintenance request, three vendors, and a revised quote. The de
 
 Python, Flask, SQLite, HTML/CSS/JavaScript, PyMuPDF for text-based PDFs, an OpenAI API adapter, and pytest. A clearly identified offline test mode will allow reproducible workflow testing without external credentials; live model extraction will be evaluated separately.
 
-### Run the current backend tests
+### Run the current pipeline
 
-Python 3.10+; no third-party packages needed for this development slice. From the repository root:
+Python 3.10+; from the repository root:
 
 ```bash
+python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
+python -m src.check_extraction
 ```
 
-The actual run passed 11 tests in 2.474 seconds. See [execution log](evidence/backend-tests.txt) and [backend validation and limitations](docs/backend-validation.md). This is not yet a runnable web application, and these results do not measure model accuracy or AI latency.
+The current suite passed 23 tests in 4.005 seconds. The deterministic offline adapter passed 12/12 exact-match checks on selected fields across two text quotes and one generated text-based PDF. See [test output](evidence/pipeline-tests.txt), [offline extraction output](evidence/offline-extraction.json), and [pipeline validation](docs/pipeline-validation.md).
+
+For a real OpenAI test, securely set `OPENAI_API_KEY` in your local environment and run `python -m src.check_extraction --live`. This sends only the fictional fixtures to the configured OpenAI API and does not approve any candidate values. API usage may incur charges. No real API call has yet been performed in the development environment. Mocked adapter tests are not evidence of live model accuracy. Never paste or commit a key. `.env.example` is a reference only; environment variables must be set explicitly.
+
+The project is not yet a runnable web application. The previous backend validation is a historical snapshot.
 
 ## Repository layout (in progress)
 
