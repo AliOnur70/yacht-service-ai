@@ -25,3 +25,10 @@ This log distinguishes proposed work, executed validation and human review. No t
 - Strengthened readiness: at least two active offers must have reviewed scope, price, currency and price basis, and every expected field must receive explicit review disposition. Pipeline approval also requires a current brief and an authorized human approver.
 - Executed 23 automated tests (4.005 seconds), including 12 new pipeline tests, and 12/12 selected offline exact-match checks. Code and evidence blob hashes were checked against local files before committing. Tests with simulated reviewers and mocked responses are explicitly distinguished from actual human usability and live AI evidence.
 - Remaining: Flask interface, real API test, broader semantic/conflict handling, exception disposition workflow, concurrency and web security checks, performance and usability validation, final documentation and license. Student review pending.
+
+## 2026-12-01 — web workbench
+
+- Implemented a server-rendered dashboard using Starlette, Jinja2, Uvicorn and responsive CSS. Flask was not installed and could not be installed in the development environment; the framework change allowed real route tests without changing the document-intelligence architecture.
+- Added local account setup, session cookies, CSRF checks, source registration/upload, live/offline extraction controls, explicit per-field review, reviewed comparison, brief downloads, workflow decisions and audit history.
+- Ran the complete suite after fixing a multipart file cleanup warning: 28 tests passed in 5.927 seconds. Five new web integration tests exercise login/logout, permission and CSRF denial, three-vendor end-to-end workflow, HTML escaping, live-processing consent, and PDF upload/download. Git blobs of tested files and log matched local hashes.
+- Remaining: real API test with student-owned local key, manual browser and stakeholder usability review, additional guardrails, report, presentation, license and final release. The web app is local-only, not production hardened. Student review pending.

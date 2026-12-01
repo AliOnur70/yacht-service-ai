@@ -10,12 +10,12 @@ See [architecture source](../diagrams/architecture.mmd). This is the planned des
 
 | Component | Responsibility | Proposed implementation |
 | --- | --- | --- |
-| Intake and source registry | Accept authorized text/PDF sources, preserve IDs, hashes, metadata and revision links. | Flask routes and source service |
+| Intake and source registry | Accept authorized text/PDF sources, preserve IDs, hashes, metadata and revision links. | Starlette routes and source service |
 | Source store | Preserve original bytes/text and page locations. | SQLite |
 | GenAI extraction | Request structured candidates from approved model; check source evidence; mark unknowns. | Provider adapter and extraction service |
 | Fact and request state store | Separate original candidates, review decisions, current offer fields and history. | SQLite and workflow service |
 | Exception rules | Detect missing fields, duplicates, explicit conflicts and differences in scope/price basis. | Deterministic validation functions |
-| Human review workbench | Display source and candidate together, record review action and supported corrections. | Flask templates and review service |
+| Human review workbench | Display source and candidate together, record review action and supported corrections. | Jinja2 templates and review service |
 | Brief composer | Present reviewed values and open questions, never select or rank a winning vendor. | Deterministic template from reviewed state |
 | Audit/version and policy | Enforce access, input authorization, allowed transitions and provenance; record significant events. | Session authentication, service checks, audit tables |
 
@@ -41,6 +41,10 @@ A deterministic brief composer is selected instead of a second generative call t
 ## Validation plan
 
 Unit tests for data, normalization, source evidence, policy, transitions and review; integration tests for storage and authenticated web routes; end-to-end scenarios with normal and deliberately incomplete/conflicting/duplicate/revised documents. A traceability matrix will link requirements to actual tests and results. Human usability and live API evidence must be collected separately; passing fixture tests alone does not demonstrate live extraction quality.
+
+## Implementation update — web framework
+
+The proposed Flask layer was replaced by Starlette, Jinja2 and Uvicorn because Flask was unavailable in the development environment, whereas the selected components could be executed and tested. The domain/pipeline contracts and SQLite architecture are unchanged. HTTP forms require CSRF tokens, roles are enforced by the backend, and the server binds to localhost. This is a local single-workspace prototype, not an internet-facing service.
 
 ## Deployment boundary
 

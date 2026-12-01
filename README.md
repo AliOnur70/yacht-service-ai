@@ -3,7 +3,7 @@
 **AI-Assisted Yacht Service Request and Vendor Quote Coordinator**  
 CEN 4010 — Principles of Software Engineering | Fall 2026
 
-> Development status: backend and document intelligence pipeline implemented; 23 automated tests and 12 selected offline extraction checks passed. The web interface and genuine live API validation remain pending.
+> Development status: local web prototype implemented; 28 automated tests passed and 12 selected offline extraction checks passed. Genuine live API validation, manual browser/usability review and final documentation remain pending.
 
 ## Problem and purpose
 
@@ -37,11 +37,37 @@ See [requirements and acceptance criteria](docs/requirements.md), [architecture]
 
 One fictional AC-maintenance request, three vendors, and a revised quote. The demonstration will include missing availability, different scope and price bases, a duplicate source, reviewer correction, comparison generation, and revision-triggered review. Vendor selection, payments, negotiations, external messaging, and real confidential data are out of scope.
 
-## Planned stack and execution
+## Stack and execution
 
-Python, Flask, SQLite, HTML/CSS/JavaScript, PyMuPDF for text-based PDFs, an OpenAI API adapter, and pytest. A clearly identified offline test mode will allow reproducible workflow testing without external credentials; live model extraction will be evaluated separately.
+Python, Starlette, Uvicorn, Jinja2, SQLite, HTML/CSS, PyMuPDF for text-based PDFs, an OpenAI API adapter, and unittest. Starlette replaces the planned Flask framework; the same domain and pipeline services are retained. A clearly identified offline test mode will allow reproducible workflow testing without external credentials; live model extraction will be evaluated separately.
 
-### Run the current pipeline
+### Run the web application locally
+
+Use Python 3.10 or newer. In PowerShell on Windows, clone the repository and run:
+
+```powershell
+git clone https://github.com/AliOnur70/yacht-service-ai.git
+cd yacht-service-ai
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m src.web --init-user coordinator --username coordinator
+.\.venv\Scripts\python.exe -m src.web --init-user approver --username approver
+.\.venv\Scripts\python.exe -m src.web
+```
+
+Choose separate local passwords (12 or more characters); the commands prompt without echoing. Create each account only once. On macOS/Linux substitute `.venv/bin/python` for the Windows Python executable. Open http://127.0.0.1:8000 and sign in as coordinator. The database persists under `instance/` and is ignored by Git. Stop the server with Ctrl+C. Bind to localhost only; do not expose this development server publicly.
+
+### Demo path
+
+1. Load the synthetic AC-maintenance scenario on the workspace.
+2. Extract each of the three sources in offline mode (explicitly not an LLM), or live mode after setting the API key and authorizing external processing for each source.
+3. Inspect numbered source lines and review each candidate individually. Approve only supported information; leave unknown values open. Do not approve all fields blindly.
+4. Inspect reviewed comparison, missing availability and different scope/price bases. Mark ready for human decision, then save the brief.
+5. Register a revised quote before approval using the active source as the revision target; see the old comparison become historical and review the new quote.
+6. Sign out and sign in as the approver to record a human workflow decision once a current reviewed brief exists. No external action or vendor selection is performed.
+7. Inspect the audit history and download a saved JSON comparison or original PDF.
+
+### Run automated tests and extraction evaluation
 
 Python 3.10+; from the repository root:
 
@@ -51,11 +77,11 @@ python -m unittest discover -s tests -v
 python -m src.check_extraction
 ```
 
-The current suite passed 23 tests in 4.005 seconds. The deterministic offline adapter passed 12/12 exact-match checks on selected fields across two text quotes and one generated text-based PDF. See [test output](evidence/pipeline-tests.txt), [offline extraction output](evidence/offline-extraction.json), and [pipeline validation](docs/pipeline-validation.md).
+The current suite passed 28 tests in 5.927 seconds, including five web integration tests. See [web test output](evidence/web-tests.txt) and [web validation](docs/web-validation.md). The earlier pipeline suite passed 23 tests in 4.005 seconds. The deterministic offline adapter passed 12/12 exact-match checks on selected fields across two text quotes and one generated text-based PDF. See [test output](evidence/pipeline-tests.txt), [offline extraction output](evidence/offline-extraction.json), and [pipeline validation](docs/pipeline-validation.md).
 
 For a real OpenAI test, securely set `OPENAI_API_KEY` in your local environment and run `python -m src.check_extraction --live`. This sends only the fictional fixtures to the configured OpenAI API and does not approve any candidate values. API usage may incur charges. No real API call has yet been performed in the development environment. Mocked adapter tests are not evidence of live model accuracy. Never paste or commit a key. `.env.example` is a reference only; environment variables must be set explicitly.
 
-The project is not yet a runnable web application. The previous backend validation is a historical snapshot.
+The local web application is runnable; it is not a production deployment. Previous backend and pipeline validation files are historical snapshots.
 
 ## Repository layout (in progress)
 
