@@ -188,3 +188,28 @@ class PipelineTests(unittest.TestCase):
         clean,issues = grounded(raw,'10\nservice')
         self.assertEqual(set(issues),{'price','scope'})
         self.assertEqual(clean['price'],UNKNOWN)
+
+    def test_unextracted_pending_missing_and_revision_labels(self):
+        sid=self.source()
+        flags=self.db.comparison(self.token,self.rid)['flags']
+        self.assertEqual(len(flags),6)
+        self.assertTrue(all(f['type']=='awaiting_extraction' for f in flags))
+        self.db.extract(self.token,sid,self.offline)
+        self.assertTrue(all(f['type']=='pending_review' for f in self.db.comparison(self.token,self.rid)['flags']))
+        self.review(sid)
+        new=self.db.register_source(self.token,self.rid,**self.data['revision'],revision_of=sid,authorized=True)
+        self.assertTrue(any(f['type']=='revision' and 'review current source' in f['detail'] for f in self.db.comparison(self.token,self.rid)['flags']))
+        self.db.extract(self.token,new,self.offline)
+        self.review(new)
+        self.assertTrue(any(f['type']=='revision' and 'review completed' in f['detail'] for f in self.db.comparison(self.token,self.rid)['flags']))
+
+    def test_closed_request_no_longer_requires_human_decision(self):
+        self.prepare()
+        self.db.compose_brief(self.token,self.rid)
+        self.db.bootstrap_user('owner','test-only-password','approver')
+        owner=self.db.login('owner','test-only-password')
+        self.db.transition(owner,self.rid,'Approved')
+        self.db.transition(owner,self.rid,'Closed')
+        comparison=self.db.comparison(owner,self.rid)
+        self.assertEqual(comparison['next_action'],'No further action')
+        self.assertFalse(comparison['human_decision_required'])

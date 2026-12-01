@@ -90,3 +90,22 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.client.get('/pdf/'+sid).content,raw)
         self.post('logout')
         self.assertEqual(self.client.get('/pdf/'+sid).status_code,403)
+
+    def test_review_returns_to_field_and_readable_status(self):
+        self.login()
+        rid=self.demo()
+        db=Pipeline(self.path)
+        sid=db.db.execute('SELECT id FROM sources WHERE request_id=?',(rid,)).fetchone()[0]
+        db.close()
+        response=self.post('extract',rid=rid,sid=sid,mode='offline')
+        self.assertEqual(response.headers['location'],'/request/'+rid+'#'+sid)
+        db=Pipeline(self.path)
+        cid=db.db.execute("SELECT id FROM candidates WHERE source_id=? AND field='price'",(sid,)).fetchone()[0]
+        db.close()
+        response=self.post('review',rid=rid,sid=sid,cid=cid,decision='approve')
+        self.assertEqual(response.headers['location'],'/request/'+rid+'#'+cid)
+        html=self.client.get('/request/'+rid).text
+        self.assertIn('id="'+cid+'"',html)
+        self.assertIn('Approved',html)
+        self.assertIn('/static/review.js',html)
+        self.assertEqual(self.client.get('/static/review.js').status_code,200)

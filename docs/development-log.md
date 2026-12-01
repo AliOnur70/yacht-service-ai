@@ -32,3 +32,9 @@ This log distinguishes proposed work, executed validation and human review. No t
 - Added local account setup, session cookies, CSRF checks, source registration/upload, live/offline extraction controls, explicit per-field review, reviewed comparison, brief downloads, workflow decisions and audit history.
 - Ran the complete suite after fixing a multipart file cleanup warning: 28 tests passed in 5.927 seconds. Five new web integration tests exercise login/logout, permission and CSRF denial, three-vendor end-to-end workflow, HTML escaping, live-processing consent, and PDF upload/download. Git blobs of tested files and log matched local hashes.
 - Remaining: real API test with student-owned local key, manual browser and stakeholder usability review, additional guardrails, report, presentation, license and final release. The web app is local-only, not production hardened. Student review pending.
+
+## 2026-12-01 — student manual validation and usability refinement
+
+- Student ran 28 tests on Windows (11.556 seconds) and completed the offline workflow through closure. Screenshots, two exported briefs and pasted audit history support the observations in [manual-validation.md](manual-validation.md).
+- Student reported that every review jumped to the top. Added fragment redirects and scroll/expanded-section restoration; improved pending/missing labels, revision wording and completed workflow messaging. No database schema migration. New comparison-rule version: comparison-v2; historical briefs unchanged.
+- Added three automated regression tests; execution of the updated suite and manual browser verification are pending at this commit. Prior 28-test evidence remains historical. Live AI validation remains pending.

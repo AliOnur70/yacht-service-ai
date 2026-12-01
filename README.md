@@ -3,7 +3,7 @@
 **AI-Assisted Yacht Service Request and Vendor Quote Coordinator**  
 CEN 4010 — Principles of Software Engineering | Fall 2026
 
-> Development status: local web prototype implemented; 28 automated tests passed and 12 selected offline extraction checks passed. Genuine live API validation, manual browser/usability review and final documentation remain pending.
+> Development status: local web prototype implemented; 28 tests passed on the previous build in development and on Windows; student completed the offline browser workflow. Usability fixes and three regression tests added; updated suite and browser retest pending. Live API validation and final documentation remain pending.
 
 ## Problem and purpose
 
@@ -95,3 +95,5 @@ The local web application is runnable; it is not a production deployment. Previo
 ## Privacy and responsibility
 
 Use synthetic or explicitly permitted inputs only. Do not commit API keys, real quotes, personal data, or local databases. The AI cannot approve spending, select a vendor, or send commitments. Development assistance, limitations, and validation will be documented as the project progresses.
+
+Manual Windows workflow evidence and user feedback: [manual validation](docs/manual-validation.md). The current build adds review-context restoration, readable statuses and revised exception wording without changing the database schema. Historical test logs describe the earlier builds; rerun the full suite on the current commit.

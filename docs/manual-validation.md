@@ -1,0 +1,27 @@
+# Manual offline validation — Windows, December 1, 2026
+
+Student-operated browser and PowerShell test of the prior web build (commit 500415e). Evidence supplied in the project conversation includes screenshots, pasted audit history and two exported synthetic comparison JSON files. No private credentials or real business documents were included.
+
+| Check | Observed result |
+| --- | --- |
+| Independent Windows regression | 28 tests passed, 11.556 seconds |
+| Login and synthetic scenario | Coordinator logged in; 3 offers, 3 sources |
+| Offline extraction | 27 fields, 24 supported, 3 unknown; displayed elapsed times 0.003, 0.002, 0.003 seconds |
+| Field review | 24 approved, 3 left open; 5 flags |
+| Original comparison | Current brief; 24 approved fields verified against original source lines |
+| Revised quote | 3 active offers, 4 sources; old brief historical; request reopened |
+| Regenerated comparison | Revised EUR 1350 and December 5; other offers unchanged; 24 approved fields linked to evidence; 6 flags |
+| Approval and closure | Separate approver account; Approved then Closed |
+| Audit | Registration, extraction, repeated review, supersession, invalidation and status events observed; initial Open to Collecting Quotes old/new values visible |
+
+Both exported JSON files were independently checked against the source text shown in the browser: 24/24 approved references in each, 3 null open fields in each, other vendors unchanged across revision. This is scenario-specific evidence, not a general extraction accuracy or performance claim.
+
+## Usability findings and refinement
+
+1. Every review POST returned to the top. Add field/source fragment redirects and browser-side restoration of expanded sections and the anchor's prior viewport offset. No change to approval rules.
+2. Required fields not yet extracted were labeled missing. Distinguish awaiting extraction, pending review, missing value, and unresolved.
+3. Machine status labels were difficult to read. Display human-readable labels while retaining stored values.
+4. The revision notice incorrectly requested review after all fields were reviewed. Report completed disposition without implying unresolved questions are resolved.
+5. Closed requests still displayed human decision required. Show workflow completed; Approved shows human approval recorded.
+
+The refinements do not require a database schema migration and do not rewrite historical comparison snapshots. The new comparison-rule version is comparison-v2. Regression tests cover redirects, readable labels, flag transitions and closure. Browser scroll restoration requires manual retesting. These are single-student observations, not the five-reviewer usability study specified in NFR-07. Live API evaluation and final performance testing are still pending.

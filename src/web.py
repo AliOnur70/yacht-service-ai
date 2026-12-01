@@ -145,7 +145,8 @@ def create_app(path=None):
             elif op=='transition': db.transition(t,rid,val('state'))
             elif op=='brief': db.compose_brief(t,rid)
             else: raise ValueError('Unsupported action')
-            return go('/request/'+rid)
+            anchor = '#'+cid if op=='review' else '#'+sid if op=='extract' else '#briefs' if op in {'brief','transition'} else ''
+            return go('/request/'+rid+anchor)
         except PolicyError:
             return page(request,'error',403,error='Action denied. Check account permissions and form authorization.')
         except ValueError as exc:
