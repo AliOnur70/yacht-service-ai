@@ -303,3 +303,26 @@ class WebTests(unittest.TestCase):
         self.assertIn('4 approved or corrected, 4 unresolved, 1 rejected, 0 pending out of 9 fields',html)
         self.assertIn('outcome-rejected" data-count="1" style="flex-grow:1"',html)
         db.close()
+
+    def test_exception_vendor_and_source_labels(self):
+        from src.pipeline import OfflineProvider
+        self.login()
+        response=self.post('demo',scenario='generator_repair')
+        rid=response.headers['location'].split('/')[-1]
+        t=self.client.cookies['ys_session']
+        db=Pipeline(self.path)
+        for source in db.sources(t,rid):
+            db.extract(t,source['id'],OfflineProvider())
+            db.bulk_review(t,rid,source['id'],'approve')
+        payload=db.comparison(t,rid)
+        conflict=next(f for f in payload['flags'] if f['type']=='conflict')
+        db.acknowledge_exception(t,rid,conflict['fingerprint'],'Await vendor clarification')
+        db.close()
+        html=self.client.get('/request/'+rid).text
+        section=html.split('<h3>Exceptions & differences</h3>',1)[1].split('</section>',1)[0]
+        self.assertIn('Dockside Power (fictional) — Conflicting email</div><b>Conflict · price</b>',section)
+        self.assertIn('Dockside Power (fictional) — Conflicting email</div><b>Missing · availability</b>',section)
+        self.assertIn('Cross-vendor comparison</div><b>Difference · scope</b>',section)
+        self.assertIn('Compared reviewed values: Dockside Power (fictional); Harbor Generator (fictional); Marine Power (fictional)',section)
+        self.assertIn('Await vendor clarification',section)
+        self.assertIn('Dockside Power (fictional) — Conflicting email</span><b>Conflict · price</b>',section)

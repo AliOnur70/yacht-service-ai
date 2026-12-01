@@ -49,3 +49,7 @@ Confirm the sidebar, three scenarios, built-in guide and health page. With no AP
 ### Review outcome visualization
 
 Student screenshots of the generator scenario showed 9/9 reviewed for each vendor, including Dockside Power with five approved and four unresolved. The previous green progress bar represented completion only. The revised bar represents the outcome composition, with separate completion text and counts; verify the mixed green/yellow bar, red on rejection, and gray for pending. Updated regression execution and visual retest pending.
+
+### Exception attribution
+
+Student confirmed the segmented review bar and 55-test local run (26.143 seconds). The generator exceptions screenshot showed warnings without vendor labels. Updated the workbench to display vendor and source names above source-specific flags and distinguish cross-vendor comparisons. Retest the generator conflict, missing fields, cross-vendor differences and acknowledgment history; updated suite pending.

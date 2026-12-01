@@ -3,7 +3,7 @@
 **AI-Assisted Yacht Service Request and Vendor Quote Coordinator**  
 CEN 4010 — Principles of Software Engineering | Fall 2026
 
-> Development status: 54 tests passed on the student's Windows laptop (25.459 seconds) and in Windows/Linux CI on the preceding build. Final review outcome visualization added; updated 55-test suite and live API validation pending.
+> Development status: 55 tests passed on the student's Windows laptop (26.143 seconds) on the preceding build; 54-test CI passed on both Windows and Linux. Exception attribution labels added; updated 56-test suite and live API validation pending.
 
 ## Problem and purpose
 

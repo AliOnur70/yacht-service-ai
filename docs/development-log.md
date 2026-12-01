@@ -74,3 +74,8 @@ This log distinguishes proposed work, executed validation and human review. No t
 
 - Student reported 54/54 Windows tests passed (25.459 seconds); prior CI run 46734775382 passed both OS jobs. Browser screenshots confirmed sidebar, health, guide, and generator scenario review results (23 approved, four unresolved). Student identified a misleading full-green completion bar for five approved and four unresolved fields.
 - Replaced the single-color vendor progress bar with proportional approved/corrected (green), unresolved (yellow), rejected (red) and pending (gray) segments, a text legend and accessible description. Kept numerical completion distinct from review outcomes. Added one regression test (55 expected); execution and browser verification pending.
+
+## 2026-12-01 — exception attribution clarity
+
+- Student confirmed 55/55 tests passed on Windows (26.143 seconds) and the segmented bar displayed five approved and four unresolved fields correctly. Student identified that exception cards lacked visible vendor/source attribution.
+- Added vendor and quotation labels to source-specific exception cards and acknowledgment history, and a cross-vendor heading with participating reviewed vendor names for comparison differences. Presentation-only change: existing flag IDs, fingerprints, acknowledgments and saved comparison snapshots remain unchanged. Added one web regression test (56 expected); execution and browser verification pending.
