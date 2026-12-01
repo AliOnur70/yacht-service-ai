@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "request": {"yacht": "Demo Yacht 01", "category": "AC maintenance", "summary": "Inspect and service two salon AC units. Confirm parts, labor, tax and earliest availability."},
+  "quotes": [
+    {"vendor":"Harbor Climate (fictional)","label":"Email quote A","content":"Vendor: Harbor Climate (fictional)\nScope: service two salon AC units\nPrice: 1250 EUR fixed total\nAvailability: December 3\nDuration: 1 day\nExclusions: replacement compressor\nTerms: tax included"},
+    {"vendor":"Blue Dock Cooling (fictional)","label":"Message quote B","content":"Blue Dock Cooling (fictional)\nInspect two units; labor only.\nRate: 95 EUR/hour\nParts excluded. Tax not stated."},
+    {"vendor":"Marina Air (fictional)","label":"Quote C","content":"Marina Air (fictional)\nScope: clean and test two salon AC units\nTotal: 1100 EUR fixed total\nAvailable: December 4\nDuration: 1 day\nExclusions: refrigerant\nTerms: tax excluded"}
+  ],
+  "revision": {"vendor":"Harbor Climate (fictional)","label":"Revised quote A","content":"Vendor: Harbor Climate (fictional)\nScope: service two salon AC units\nPrice: 1350 EUR fixed total\nAvailability: December 5\nDuration: 1 day\nExclusions: replacement compressor\nTerms: tax included"}
+}
