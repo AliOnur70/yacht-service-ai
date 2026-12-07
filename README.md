@@ -129,3 +129,7 @@ A live test (Dockside Power, 2026-12-01) proposed 850 EUR despite a second label
 ## Final validation and limitations
 
 See [final validation summary](docs/final-validation.md) for observed live and offline outcomes, requirements coverage, remaining unverified targets, and AI-assistance disclosure. The final comparison-v6 polish uses the latest attempt for active extraction warnings; all historical failures remain visible in the run history and audit records. PDF status labels are human-readable and ordinary field/evidence pairs are rendered together; very long evidence may flow across pages. No database migration is required.
+
+## License
+
+YachtService AI is licensed under the [MIT License](LICENSE). This license applies to the original project code and documentation; third-party dependencies retain their respective licenses. The application remains an academic prototype, not a production service.
