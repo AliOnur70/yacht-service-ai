@@ -35,3 +35,7 @@ No OCR, production integration, fleet-level assignment permissions, external com
 ## AI assistance and human accountability
 
 ChatGPT assisted with architecture refinement, code, tests, interface and documentation, and source-code review. The student operated the application and live API, inspected candidate evidence, identified usability issues, corrected extraction results, ran tests and reviewed output. A source-supported but ambiguous model proposal was rejected as an accepted fact through an added deterministic safeguard. AI assistance does not replace human verification. The source review is AI-assisted, not a separate independent audit.
+
+## Final build verification — December 6, 2026 (local time)
+
+Application commit `df8dfdcc0e131b04176b61f704112bc1d30306ef`: student-provided PowerShell screenshot shows `Ran 60 tests in 30.974s`, `OK`, and offline evaluation `passed: 12`, `total: 12`. The deprecated `fitz` import emitted a warning but did not prevent execution. [GitHub Actions run 47734181929](https://github.com/AliOnur70/yacht-service-ai/actions/runs/47734181929) completed successfully. Student confirmed historical failure no longer appears as an active exception after recovery; both attempts remain in history. The regenerated 3-page generator comparison contains 27 approved fields and source references, readable labels, and the original comparison-v5 snapshot version. The final report and indexed ZIP of synthetic request exports are separate submission artifacts. No code changes in this documentation-only follow-up.

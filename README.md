@@ -3,7 +3,7 @@
 **AI-Assisted Yacht Service Request and Vendor Quote Coordinator**  
 CEN 4010 — Principles of Software Engineering | Fall 2026
 
-> Development status: core prototype implemented; 60 regression tests passed on the student workstation and CI succeeded on the pre-polish commit 1390afdd. Planned live functional tests completed, including intentional credential failure and successful recovery. Final formatting and recovery-display changes require rerun. See [final validation summary](docs/final-validation.md).
+> Development status: completed academic prototype. Final application commit df8dfdc passed 60/60 regression tests (30.974 s) and 12/12 offline selected-field checks on the student workstation; Windows/Linux CI succeeded. Planned live tests, recovery display and final PDF visual checks completed. See [final validation summary](docs/final-validation.md).
 
 ## Problem and purpose
 
