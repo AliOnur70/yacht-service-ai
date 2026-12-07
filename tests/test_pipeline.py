@@ -79,8 +79,11 @@ class PipelineTests(unittest.TestCase):
             self.db.extract(self.token,sid,provider,allow_external=True)
         self.assertEqual(self.db.candidates(self.token,sid),[])
         self.assertEqual(self.db.runs(self.token,sid)[0]['status'],'failed')
+        self.assertTrue(any(f['type']=='extraction_failed' for f in self.db.comparison(self.token,self.rid)['flags']))
         self.db.extract(self.token,sid,self.offline)
         self.assertEqual(len(self.db.candidates(self.token,sid)),len(FIELDS))
+        self.assertEqual([r['status'] for r in self.db.runs(self.token,sid)],['failed','completed'])
+        self.assertFalse(any(f['type']=='extraction_failed' for f in self.db.comparison(self.token,self.rid)['flags']))
         with self.assertRaises(ValueError):
             self.db.extract(self.token,sid,self.offline)
 

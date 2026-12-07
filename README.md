@@ -3,7 +3,7 @@
 **AI-Assisted Yacht Service Request and Vendor Quote Coordinator**  
 CEN 4010 — Principles of Software Engineering | Fall 2026
 
-> Development status: 58 tests passed locally (26.215 seconds); three live AC extractions completed, with one human correction. Live generator test exposed ambiguous-price selection; deterministic conflict safeguard added, 60-test regression and live retest pending.
+> Development status: core prototype implemented; 60 regression tests passed on the student workstation and CI succeeded on the pre-polish commit 1390afdd. Planned live functional tests completed, including intentional credential failure and successful recovery. Final formatting and recovery-display changes require rerun. See [final validation summary](docs/final-validation.md).
 
 ## Problem and purpose
 
@@ -35,11 +35,11 @@ See [requirements and acceptance criteria](docs/requirements.md), [architecture]
 
 ## Bounded demonstration
 
-One fictional AC-maintenance request, three vendors, and a revised quote. The demonstration will include missing availability, different scope and price bases, a duplicate source, reviewer correction, comparison generation, and revision-triggered review. Vendor selection, payments, negotiations, external messaging, and real confidential data are out of scope.
+One fictional AC-maintenance request, three vendors, and a revised quote. The demonstrations include missing availability, different scope and price bases, a duplicate source, reviewer correction, comparison generation, and revision-triggered review. Vendor selection, payments, negotiations, external messaging, and real confidential data are out of scope.
 
 ## Stack and execution
 
-Python, Starlette, Uvicorn, Jinja2, SQLite, HTML/CSS, PyMuPDF for text-based PDFs, an OpenAI API adapter, and unittest. Starlette replaces the planned Flask framework; the same domain and pipeline services are retained. A clearly identified offline test mode will allow reproducible workflow testing without external credentials; live model extraction will be evaluated separately.
+Python, Starlette, Uvicorn, Jinja2, SQLite, HTML/CSS, PyMuPDF for text-based PDFs, an OpenAI API adapter, and unittest. Starlette replaces the planned Flask framework; the same domain and pipeline services are retained. A clearly identified offline test mode allows reproducible workflow testing without external credentials; live model extraction was evaluated separately.
 
 ### Run the web application locally
 
@@ -79,11 +79,11 @@ python -m src.check_extraction
 
 The current suite passed 28 tests in 5.927 seconds, including five web integration tests. See [web test output](evidence/web-tests.txt) and [web validation](docs/web-validation.md). The earlier pipeline suite passed 23 tests in 4.005 seconds. The deterministic offline adapter passed 12/12 exact-match checks on selected fields across two text quotes and one generated text-based PDF. See [test output](evidence/pipeline-tests.txt), [offline extraction output](evidence/offline-extraction.json), and [pipeline validation](docs/pipeline-validation.md).
 
-For a real OpenAI test, securely set `OPENAI_API_KEY` in your local environment and run `python -m src.check_extraction --live`. This sends only the fictional fixtures to the configured OpenAI API and does not approve any candidate values. API usage may incur charges. No real API call has yet been performed in the development environment. Mocked adapter tests are not evidence of live model accuracy. Never paste or commit a key. `.env.example` is a reference only; environment variables must be set explicitly.
+For a real OpenAI test, securely set `OPENAI_API_KEY` in your local environment and run `python -m src.check_extraction --live`. This sends only the fictional fixtures to the configured OpenAI API and does not approve any candidate values. API usage may incur charges. Live calls were performed on the student's local Windows workstation; see the final validation summary. Mocked adapter tests are not evidence of live model accuracy. Never paste or commit a key. `.env.example` is a reference only; environment variables must be set explicitly.
 
 The local web application is runnable; it is not a production deployment. Previous backend and pipeline validation files are historical snapshots.
 
-## Repository layout (in progress)
+## Repository layout
 
 - `src/`: application and domain services
 - `tests/`: unit, integration, and scenario tests
@@ -94,7 +94,7 @@ The local web application is runnable; it is not a production deployment. Previo
 
 ## Privacy and responsibility
 
-Use synthetic or explicitly permitted inputs only. Do not commit API keys, real quotes, personal data, or local databases. The AI cannot approve spending, select a vendor, or send commitments. Development assistance, limitations, and validation will be documented as the project progresses.
+Use synthetic or explicitly permitted inputs only. Do not commit API keys, real quotes, personal data, or local databases. The AI cannot approve spending, select a vendor, or send commitments. Development assistance, limitations, and validation are recorded in the development log and final validation summary.
 
 Manual Windows workflow evidence and user feedback: [manual validation](docs/manual-validation.md). The current build adds review-context restoration, readable statuses and revised exception wording without changing the database schema. Historical test logs describe the earlier builds; rerun the full suite on the current commit.
 
@@ -104,7 +104,7 @@ Manual Windows workflow evidence and user feedback: [manual validation](docs/man
 - **Upload PDF:** preserve original text-based PDF bytes and extract candidates.
 - **Structured manual entry:** create a clearly identified human-entered capture record (whitespace normalized; currency uppercased). No model call; candidates still require explicit review. Leave unknown fields blank.
 
-A narrow noise heuristic catches punctuation-only and repeated-letter text; it cannot reliably classify arbitrary meaningless prose. If extraction yields no useful quote facts, the source is flagged and omitted from comparison, and readiness is blocked until it is resolved or excluded. A coordinator can exclude any unsuitable active source with a reason before final approval; the audit, source and review history remain. New source exclusions use an additive database table created on startup. Original saved briefs are retained; changed active sources invalidate current briefs. The latest rule version is comparison-v3. See [manual validation](docs/manual-validation.md).
+A narrow noise heuristic catches punctuation-only and repeated-letter text; it cannot reliably classify arbitrary meaningless prose. If extraction yields no useful quote facts, the source is flagged and omitted from comparison, and readiness is blocked until it is resolved or excluded. A coordinator can exclude any unsuitable active source with a reason before final approval; the audit, source and review history remain. New source exclusions use an additive database table created on startup. Original saved briefs are retained; changed active sources invalidate current briefs. That historical refinement used comparison-v3. See [manual validation](docs/manual-validation.md).
 
 ### Bulk human review
 
@@ -112,16 +112,20 @@ After checking a source's evidence, a coordinator may explicitly approve all sup
 
 ### Final review workbench refinements
 
-The workspace includes searchable/filterable requests, sources and audit events, workflow steps, per-source review progress, collapsible vendor sections, source-line links, status notifications and an extraction loading indicator. Saved briefs export JSON and paginated PDF; historical snapshots are preserved. New approvals require a human rationale linked to the current brief. Exception acknowledgments bind to the exact comparison evidence snapshot, remain visible, and invalidate any current saved brief; underlying corrections/revisions/exclusions are necessary to remove the corresponding flag. Diagnostics show observed run counts, timings, failures and unsupported values by execution mode, not accuracy or full workflow latency. No external API calls are required for automated tests. Updated browser checks and 50-test regression execution remain pending.
+The workspace includes searchable/filterable requests, sources and audit events, workflow steps, per-source review progress, collapsible vendor sections, source-line links, status notifications and an extraction loading indicator. Saved briefs export JSON and paginated PDF; historical snapshots are preserved. New approvals require a human rationale linked to the current brief. Exception acknowledgments bind to the exact comparison evidence snapshot, remain visible, and invalidate any current saved brief; underlying corrections/revisions/exclusions are necessary to remove the corresponding flag. Diagnostics show observed run counts, timings, failures and unsupported values by execution mode, not accuracy or full workflow latency. No external API calls are required for automated tests. These earlier enhancements were subsequently exercised in local browser and regression testing.
 
 ### Final operational features
 
 The sidebar links Workspace, AI diagnostics, Audit history (authorized roles only), User guide and System health. Choose AC maintenance, generator repair or electrical maintenance in the synthetic scenario selector. Loading a scenario does not call an AI provider. System health reports SQLite quick_check, versions, supported formats, environment key presence without revealing its value, and the last recorded live extraction outcome. It does not make a connectivity probe. Verify live connectivity through a consented synthetic extraction. In a request's Briefs and workflow status section, coordinators and approvers can explicitly authorize a request-scoped evidence ZIP containing original text/PDF artifacts, review and extraction records, exception/approval records, saved comparisons, PDF reports and relevant audit events. No auth tables or environment configuration are exported; source text and human notes may contain sensitive information, so inspect before sharing. This is not a backup. See the built-in user guide for steps.
 
-Previous verified CI: https://github.com/AliOnur70/yacht-service-ai/actions/runs/46729091196 (Windows/Linux success, 50 tests and offline evaluation). Four additional tests cover final operations; execution pending.
+Previous verified CI: https://github.com/AliOnur70/yacht-service-ai/actions/runs/46729091196 (Windows/Linux success, 50 tests and offline evaluation). Subsequent regression suites reached 60 passing tests.
 
 The workbench groups source-specific exceptions by quotation (omitting sources with no flags), separates cross-vendor differences, and offers type filters and group controls. Vendor panels include counts and candidate-status filters; status colors have text labels. Alphabetical vendor ordering is a display-only sort, not a ranking, and does not alter comparison snapshots or acknowledgment fingerprints. Sticky request tabs provide a back-to-top link. Filters and panel controls are browser-local and reset on reload; review decisions remain persisted.
 
 ### Explicit price conflict safeguard
 
 A live test (Dockside Power, 2026-12-01) proposed 850 EUR despite a second labeled price of 1100 EUR. The new shared deterministic rule withholds the price when multiple distinct labeled amount/currency pairs appear, records the grounded but withheld proposal in audit history, and prevents direct correction/approval and bulk approval from treating that price as established. Other supported fields may still be reviewed. Obtain vendor clarification and register a revision. The rule is intentionally narrow: it detects explicit Price/Total/Rate lines, not all natural-language ambiguity or legitimate itemized alternatives. Prior snapshots are retained; the old pending candidate remains historically visible but cannot be approved. New live runs require a fresh request or revised source. No database migration.
+
+## Final validation and limitations
+
+See [final validation summary](docs/final-validation.md) for observed live and offline outcomes, requirements coverage, remaining unverified targets, and AI-assistance disclosure. The final comparison-v6 polish uses the latest attempt for active extraction warnings; all historical failures remain visible in the run history and audit records. PDF status labels are human-readable and ordinary field/evidence pairs are rendered together; very long evidence may flow across pages. No database migration is required.

@@ -8,7 +8,7 @@ from uuid import uuid4
 from .store import FIELDS, Store, now, PRICE_LINE, conflicting_labeled_prices
 
 PROMPT_VERSION = 'quote-extraction-v2'
-RULE_VERSION = 'comparison-v5'
+RULE_VERSION = 'comparison-v6'
 MODEL = 'gpt-4.1-mini'
 REQUIRED = {'vendor', 'scope', 'price', 'currency', 'price_basis', 'availability'}
 SUBSTANTIVE = {'scope','price','availability','duration','exclusions','terms'}
@@ -344,7 +344,8 @@ class Pipeline(Store):
                     flag(kind,sid,f,detail)
             if conflicting_labeled_prices(s['content']):
                 flag('conflict',sid,'price','Multiple explicit labeled prices; verify intended price')
-            for run in self.runs(token,sid):
+            # Only the latest attempt determines active extraction warnings; all attempts remain audited.
+            for run in self.runs(token,sid)[-1:]:
                 for f in json.loads(run['issues']):
                     flag('unsupported',sid,f,'Model evidence check failed; verify original source')
                 if run['status']=='failed':

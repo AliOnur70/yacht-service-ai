@@ -8,6 +8,7 @@ def comparison_pdf(payload, request, brief, approval=None):
     def esc(value):
         return escape(str(value if value is not None else 'Unknown'), quote=True)
 
+    labels={'approve':'Approved','correct':'Corrected','open':'Unresolved','reject':'Rejected','pending':'Pending review','not_extracted':'Not extracted'}
     details=payload.get('request_details',request)
     parts=['<h1>YachtService AI</h1><p class="kicker">REVIEWED VENDOR COMPARISON | ACADEMIC PROTOTYPE</p>',
            '<h2>'+esc(details.get('category'))+'</h2>',
@@ -31,15 +32,18 @@ def comparison_pdf(payload, request, brief, approval=None):
         parts.append('<h3>'+esc(offer['vendor_label'])+'</h3><p class="ref">Source '+esc(offer['source_id'])+'</p>')
         for field,c in offer['fields'].items():
             label=field.replace('_',' ').title()
-            parts.append('<p class="field"><b>'+esc(label)+'</b>: '+esc(c.get('value'))+' <span class="ref">('+esc(c.get('status'))+')</span>')
+            # Keep ordinary field/evidence pairs together in a single table row.
+            # Long records use flowing paragraphs rather than an oversized indivisible row.
+            compact=len(str(c.get('value') or ''))+len(str(c.get('evidence') or ''))<600
+            parts.append(('<table class="field"><tr><td>' if compact else '<p class="field">')+'<b>'+esc(label)+'</b>: '+esc(c.get('value'))+' <span class="ref">('+esc(labels.get(c.get('status'),c.get('status') or 'Unknown'))+')</span>')
             if c.get('line'):
                 parts.append('<br><span class="ref">'+esc(c.get('source_id'))+' | line '+esc(c['line'])+': '+esc(c.get('evidence'))+'</span>')
-            parts.append('</p>')
+            parts.append('</td></tr></table>' if compact else '</p>')
     if approval:
         parts.append('<h2>Subsequent human approval</h2><p><b>'+esc(approval['actor'])+'</b> | '+esc(approval['at'])+'<br>'+esc(approval['note'])+'</p>')
     else:
         parts.append('<p class="notice">No approval note is linked to this saved brief.</p>')
-    css='''body{font-family:sans-serif;font-size:10pt;color:#152b40;line-height:1.4}h1{font-size:25pt;color:#102a43;margin:0}h2{font-size:16pt;color:#176a83;margin:14pt 0 5pt}h3{font-size:13pt;color:#102a43;margin:10pt 0 2pt}p{margin:4pt 0 6pt;overflow-wrap:break-word}.kicker{font-size:9pt;color:#377b8b;font-weight:bold}.notice{background:#e5f0f9;padding:8pt}.offer{background:#eef4f7;padding:6pt}.ref{color:#52697e;font-size:9pt}.field{border-bottom:1pt solid #e1e9ef;padding-bottom:4pt}'''
+    css='''body{font-family:sans-serif;font-size:10pt;color:#152b40;line-height:1.4}h1{font-size:25pt;color:#102a43;margin:0}h2{font-size:16pt;color:#176a83;margin:14pt 0 5pt}h3{font-size:13pt;color:#102a43;margin:10pt 0 2pt}p{margin:4pt 0 6pt;overflow-wrap:break-word}.kicker{font-size:9pt;color:#377b8b;font-weight:bold}.notice{background:#e5f0f9;padding:8pt}.offer{background:#eef4f7;padding:6pt}.ref{color:#52697e;font-size:9pt}.field{border-bottom:1pt solid #e1e9ef;padding-bottom:4pt}table.field{width:100%;border-collapse:collapse;margin:0 0 3pt}table.field td{padding:3pt 0;border-bottom:1pt solid #e1e9ef}'''
     buffer=io.BytesIO()
     story=fitz.Story(html=''.join(parts),user_css=css)
     writer=fitz.DocumentWriter(buffer)
