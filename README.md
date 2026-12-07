@@ -43,7 +43,7 @@ Python, Starlette, Uvicorn, Jinja2, SQLite, HTML/CSS, PyMuPDF for text-based PDF
 
 ### Run the web application locally
 
-Use Python 3.10 or newer. In PowerShell on Windows, clone the repository and run:
+Use Python 3.11 (the version tested in CI). In PowerShell on Windows, clone the repository and run:
 
 ```powershell
 git clone https://github.com/AliOnur70/yacht-service-ai.git
@@ -69,7 +69,7 @@ Choose separate local passwords (12 or more characters); the commands prompt wit
 
 ### Run automated tests and extraction evaluation
 
-Python 3.10+; from the repository root:
+Python 3.11 (CI-tested); from the repository root:
 
 ```bash
 python -m pip install -r requirements.txt
@@ -77,7 +77,7 @@ python -m unittest discover -s tests -v
 python -m src.check_extraction
 ```
 
-The current suite passed 28 tests in 5.927 seconds, including five web integration tests. See [web test output](evidence/web-tests.txt) and [web validation](docs/web-validation.md). The earlier pipeline suite passed 23 tests in 4.005 seconds. The deterministic offline adapter passed 12/12 exact-match checks on selected fields across two text quotes and one generated text-based PDF. See [test output](evidence/pipeline-tests.txt), [offline extraction output](evidence/offline-extraction.json), and [pipeline validation](docs/pipeline-validation.md).
+The final suite contains 60 tests (31 pipeline, 11 store and 18 web tests). All 60 passed on the student's Windows workstation in 30.974 seconds, and the [latest validated application and license build](https://github.com/AliOnur70/yacht-service-ai/actions/runs/47736281266) passed on Windows and Ubuntu with Python 3.11. No API key is required for the regression suite or offline evaluation. Earlier [web test output](evidence/web-tests.txt), [web validation](docs/web-validation.md), and pipeline logs are historical development evidence, not current test counts. The deterministic offline adapter passed 12/12 exact-match checks on selected fields across two text quotes and one generated text-based PDF. See [test output](evidence/pipeline-tests.txt), [offline extraction output](evidence/offline-extraction.json), and [pipeline validation](docs/pipeline-validation.md).
 
 For a real OpenAI test, securely set `OPENAI_API_KEY` in your local environment and run `python -m src.check_extraction --live`. This sends only the fictional fixtures to the configured OpenAI API and does not approve any candidate values. API usage may incur charges. Live calls were performed on the student's local Windows workstation; see the final validation summary. Mocked adapter tests are not evidence of live model accuracy. Never paste or commit a key. `.env.example` is a reference only; environment variables must be set explicitly.
 
@@ -118,7 +118,7 @@ The workspace includes searchable/filterable requests, sources and audit events,
 
 The sidebar links Workspace, AI diagnostics, Audit history (authorized roles only), User guide and System health. Choose AC maintenance, generator repair or electrical maintenance in the synthetic scenario selector. Loading a scenario does not call an AI provider. System health reports SQLite quick_check, versions, supported formats, environment key presence without revealing its value, and the last recorded live extraction outcome. It does not make a connectivity probe. Verify live connectivity through a consented synthetic extraction. In a request's Briefs and workflow status section, coordinators and approvers can explicitly authorize a request-scoped evidence ZIP containing original text/PDF artifacts, review and extraction records, exception/approval records, saved comparisons, PDF reports and relevant audit events. No auth tables or environment configuration are exported; source text and human notes may contain sensitive information, so inspect before sharing. This is not a backup. See the built-in user guide for steps.
 
-Previous verified CI: https://github.com/AliOnur70/yacht-service-ai/actions/runs/46729091196 (Windows/Linux success, 50 tests and offline evaluation). Subsequent regression suites reached 60 passing tests.
+Historical CI: https://github.com/AliOnur70/yacht-service-ai/actions/runs/46729091196 (Windows/Linux success, 50 tests and offline evaluation). Final validated CI: https://github.com/AliOnur70/yacht-service-ai/actions/runs/47736281266 (Windows/Linux success, 60 tests and offline evaluation).
 
 The workbench groups source-specific exceptions by quotation (omitting sources with no flags), separates cross-vendor differences, and offers type filters and group controls. Vendor panels include counts and candidate-status filters; status colors have text labels. Alphabetical vendor ordering is a display-only sort, not a ranking, and does not alter comparison snapshots or acknowledgment fingerprints. Sticky request tabs provide a back-to-top link. Filters and panel controls are browser-local and reset on reload; review decisions remain persisted.
 
@@ -128,7 +128,7 @@ A live test (Dockside Power, 2026-12-01) proposed 850 EUR despite a second label
 
 ## Final validation and limitations
 
-See [final validation summary](docs/final-validation.md) for observed live and offline outcomes, requirements coverage, remaining unverified targets, and AI-assistance disclosure. The final comparison-v6 polish uses the latest attempt for active extraction warnings; all historical failures remain visible in the run history and audit records. PDF status labels are human-readable and ordinary field/evidence pairs are rendered together; very long evidence may flow across pages. No database migration is required.
+The submitted Solution Design Report, presentation and validation evidence appendix are provided separately through Canvas. See [final validation summary](docs/final-validation.md) for observed live and offline outcomes, requirements coverage, remaining unverified targets, and AI-assistance disclosure. The final comparison-v6 polish uses the latest attempt for active extraction warnings; all historical failures remain visible in the run history and audit records. PDF status labels are human-readable and ordinary field/evidence pairs are rendered together; very long evidence may flow across pages. No database migration is required.
 
 ## License
 
